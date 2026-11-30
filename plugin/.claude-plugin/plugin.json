@@ -6,5 +6,10 @@
   "author": {
     "name": "Kevin Lin"
   },
-  "keywords": ["claude-code-mod", "band", "git", "branch", "overlay"]
+  "keywords": ["claude-code-mod", "band", "git", "branch", "overlay"],
+  "homepage": "https://github.com/zexion7873/env-band#readme",
+  "repository": "https://github.com/zexion7873/env-band",
+  "documentationUrl": "https://github.com/zexion7873/env-band#readme",
+  "supportUrl": "https://github.com/zexion7873/env-band/issues",
+  "privacyPolicyUrl": "https://github.com/zexion7873/env-band/blob/main/SECURITY.md#what-this-plugin-does"
 }

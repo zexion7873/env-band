@@ -14,9 +14,25 @@ say so in words that cannot be read the other way.
 ## `plugin/` is what ships
 
 `plugin/` is the plugin; everything else in the repository stays out of an
-install. The repository has no marketplace manifest, README, licence or CI:
-the mod loads from the checkout alone, and `claude plugin validate` names the
-missing README and licence as what the plugin directory would refuse.
+install. `.claude-plugin/marketplace.json` at the root names it as the one
+plugin of a marketplace that is this repository.
+
+The version line in `plugin/.claude-plugin/plugin.json` landing on `main` is
+the publish: an installed copy is keyed by its version.
+
+The description is written in three places that must say the same thing:
+`plugin.json`, the marketplace manifest and the repository's About text. It
+reads `<tagline>: <accent>. <promise>`, and `tools/make-social-card.mts`
+splits it on those two marks.
+
+## The pictures are generated
+
+`docs/band.svg` is drawn by `tools/make-hero.mts` from the mod's own `envRow`
+and sample facts, and CI fails when the committed file differs from what the
+code draws. `docs/social-card.png` and `plugin/.claude-plugin/icon.png` come
+from the two other generators, each with its command on its first line; they
+need `rsvg-convert`, and nothing checks them. The social card reaches GitHub
+only by hand, at Settings, General, Social preview.
 
 ## What the mod asks of the engine
 
@@ -174,8 +190,10 @@ not while it runs.
 ## Commands
 
 ```bash
+claude plugin validate .                 # the marketplace manifest; it does not descend into plugin/
 claude plugin validate --strict plugin   # the plugin and every engine call it makes; warnings fail
 claude plugin test plugin                # plugin/**/*.test.ts in the engine's harness
+node tools/make-hero.mts                 # regenerate docs/band.svg after a change to the row
 (cd plugin && tsc -p .)                  # only once plugin/.claude-plugin/types/ exists
 ```
 
@@ -191,6 +209,10 @@ an `include` of that file with `plugin/hooks`, `plugin/types` and
 `noEmit` stays in `plugin/tsconfig.json` itself: with the extended file
 missing, `tsc` otherwise writes a `.js` beside every source, and a `rows.js`
 beside `rows.ts` is a second module of the same name.
+
+CI runs the two validations, the tests and the hero comparison on one pinned
+Claude Code build. The pin in `.github/workflows/check.yml`, the README's
+install section and `llms-install.md` name the same version.
 
 Three traps in the checks:
 

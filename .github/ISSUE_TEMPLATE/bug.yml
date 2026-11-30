@@ -1,0 +1,56 @@
+name: Bug report
+description: The row is missing, stale, or says something other than what Git says
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One question first: was the session started inside the repository the
+        row should describe? The row follows the folder a session was started
+        in, not the shell's current directory, and Claude Code gives a status
+        only for that session's own repository. A session started elsewhere
+        shows that folder's name alone.
+
+  - type: input
+    id: version
+    attributes:
+      label: Claude Code version
+      description: The output of `claude --version`, or the version in the desktop app's About window.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where you saw it
+      options:
+        - Desktop app
+        - Terminal
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected instead
+      description: The row's text as it was drawn, copied or in a screenshot, beside what `git status -sb` printed in the same folder at that moment.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to make it happen again
+      description: If you cannot reproduce it, say so. An intermittent report with real timestamps beats a confident guess.
+      placeholder: |
+        1. Start a session in a repository whose branch tracks a remote
+        2. Ask Claude to edit one file and commit it
+        3. The row still says 1 changed after the commit
+
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Before submitting
+      options:
+        - label: I saw this happen myself, in a session I was running.
+          required: true

@@ -1,0 +1,12 @@
+{
+  "name": "env-band",
+  "owner": { "name": "Kevin Lin" },
+  "description": "env-band: the project folder, its Git branch and its uncommitted and unpushed changes, above the Claude Code prompt. Reads no environment variables",
+  "plugins": [
+    {
+      "name": "env-band",
+      "source": "./plugin",
+      "description": "Band above the prompt: the project folder, its Git branch and its uncommitted and unpushed changes. Reads no environment variables"
+    }
+  ]
+}
