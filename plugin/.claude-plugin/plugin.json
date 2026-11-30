@@ -1,0 +1,10 @@
+{
+  "name": "env-band",
+  "version": "0.1.0",
+  "description": "Band above the prompt: the project folder, its Git branch and its uncommitted and unpushed changes. Reads no environment variables",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "Kevin Lin"
+  },
+  "keywords": ["claude-code-mod", "band", "git", "branch", "overlay"]
+}

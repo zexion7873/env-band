@@ -1,0 +1,204 @@
+# Working on env-band
+
+A Claude Code mod: a plugin of function hooks, one module
+(`plugin/hooks/register.tsx`) plus the plain module it imports, the reader and
+row builder (`plugin/hooks/rows.ts`). No package manager, no dependencies. It
+draws one row above the prompt: the project folder, its branch, and how many
+changes are uncommitted and how many commits are unpushed. This file covers
+the traps.
+
+The name is the desktop app's panel heading, Environment. The mod reads no
+environment variable and no `.env` file, and every description of it has to
+say so in words that cannot be read the other way.
+
+## `plugin/` is what ships
+
+`plugin/` is the plugin; everything else in the repository stays out of an
+install. The repository has no marketplace manifest, README, licence or CI:
+the mod loads from the checkout alone, and `claude plugin validate` names the
+missing README and licence as what the plugin directory would refuse.
+
+## What the mod asks of the engine
+
+Three reads and its own state, nothing else: `$.session.root()`,
+`$.vcs.detect()`, `$.vcs.status()`, and one `$.state` value. No network
+request, no model call, no file written, no environment variable read, and no
+`$.process` call of its own.
+
+The engine runs Git to answer `$.vcs.status`: each call raises a `process.run`
+of `git status` and `fs.list` events, which a `*` hook hears (measured on
+2.1.331), and by the types a managed rule that refuses the mod that run turns
+the answer into `{ unknown }`. So "runs no process" is true of the mod's own
+calls and false of what its one read costs; say it that way.
+
+## What the engine answers
+
+Measured in headless sessions of 2.1.331 on a scratch repository, by a probe
+mod logging each answer. `detect` took 1 to 4 ms and `status` 51 to 113 ms,
+most near 57, on a repository of five files.
+
+- `$.vcs.detect({ path })` takes a folder or a file, absolute or `.`, and
+  answers null outside a repository.
+- `$.vcs.status({ path })` rejects a relative path (`path absolute`), and
+  answers `{ unknown }` for a folder that is not in the session's own
+  repository or one of its worktrees.
+- `changes` is one entry for each line `git status --short` prints, but a
+  rename is two (`deleted` and `added`). An untracked folder is one entry
+  however many files it holds. A staged new file is `added`, an unstaged edit
+  `modified`.
+- `unpublished` is the commits on `HEAD` that no remote-tracking branch holds,
+  whichever branch is the upstream. It is the commits ahead of the upstream
+  only while no other remote branch holds them: `main` one commit ahead of
+  `origin/main` answered 0 once `origin/topic` held that commit. On a new
+  branch with no upstream it is the commits past what the remote has, and it
+  stays that on a detached `HEAD`.
+  **In a repository with no remote it is every commit**: 1, 2, 3 as
+  the history grew. In one with no commit at all it is 0, with `revision` null
+  and `branch` the unborn branch's name.
+- `detect().remote` is null with no remote, and so is `defaultBranch`.
+- A detached `HEAD` answers `branch: null` and keeps its `revision`.
+- In a linked worktree `root` is the worktree's folder and `mainRoot` the main
+  copy's. `$.session.repo().root` is the main copy's either way.
+- `EnterWorktree` moves `$.session.root()` at once: a `tool.call` hook reads
+  the worktree's folder there after `next(e)`, while `$.session.cwd()` still
+  names the old folder until the next call.
+- A shell `cd` moves `$.session.cwd()` and leaves `$.session.root()`.
+- The main copy lists the engine's `.claude/` folder as one untracked change
+  once a worktree was made under it.
+
+Not staged, so unknown: a merge conflict, a branch behind its upstream, a
+commit pushed from inside a worktree the engine made (the types say such a
+copy counts from where it began, not from its remote), a repository of real
+size, and any system but Git.
+
+## What the band must keep doing
+
+Each is pinned by a test in `plugin/tests/band.test.ts`, except where a line
+says otherwise.
+
+- **Read the session's root, not its cwd.** A shell `cd` into another folder
+  would otherwise rename the row, and the engine gives status only for the
+  session's own repository.
+- **Name the project, not the worktree.** The folder is the last part of
+  `mainRoot`, so a session in a linked worktree keeps the project's name and
+  is told apart by its branch.
+- **Show the folder alone outside a repository,** and ask for no status there.
+- **Show no count on a clean copy.** `0 changed` is noise on a row that is
+  always there.
+- **Leave out the unpushed count where there is no remote.** The engine counts
+  every commit there, a number that only grows and that no push can clear.
+- **Say when the status could not be read.** `status unknown`, dim: a row with
+  no count reads as a clean copy.
+- **Name a detached `HEAD` by its short revision,** `detached 61d0d63`.
+- **Count the changes as the engine lists them.** `3 changed` is entries, not
+  files: an untracked folder is one, a rename is two.
+- **Draw nothing before the first reading.** The stored facts start null.
+- **Keep what is beneath its row.** The `AbovePrompt` hook awaits `next(e)` and
+  returns it above its own line. Each mod's row is asked for alone (2.1.331),
+  so beneath is the engine's node and anything another mod wrapped this row
+  in, not the other mods' rows. The test asks the kit's `keepsBeneath()`: a
+  test that looks for a second hook's text passes with `next(e)` dropped.
+- **Step aside for a survey.** `e.props.hasSurvey` returns `below` untouched.
+- **Come back after `/clear`, `/resume` and a fork.** No `session.start`
+  follows them and `/clear` empties the session's state, so
+  `classic.SessionStart` reads again for those three sources, and for no
+  other.
+- **Read again when the copy may have changed.** At a main turn's start (a
+  subagent's is skipped), after every tool call that was not refused and that
+  the tool did not hold read-only, and at each turn's end.
+- **Run no timer.** A status read runs Git over the whole copy; an idle
+  session reads nothing. The cost: a commit or push made outside the session
+  shows only when the next turn starts.
+- **Write only the newest read.** Calls made side by side each start a read,
+  and an earlier one can answer last with what the copy held before.
+- **Never fail what it watches.** Every hook returns the result of `next(e)`
+  whatever its own read does: `refresh` ends in `.catch`. The test shows a
+  failing read leaving the call's result and the row as they were, but it
+  passes without the catch too: the kit skips a hook that throws.
+- **Keep the row to one line.** One `Text` with `wrap="truncate-end"`; sibling
+  Texts wrap into columns once the line overflows.
+- **Count width in cells, not characters.** A CJK character takes two; a cut
+  by `length` overflows `e.props.bodyColumns`.
+- **Hand back no row wider than its width.** The builder ends in `fit`.
+- **Give up the folder before the branch, and neither count.** The folder is
+  cut to no fewer than eight cells, then left out; only then is the branch
+  cut. The window already names the project.
+- **Draw a branch on one line.** Another system's `vcs.detect` hook may answer
+  one over several.
+- **Give the label seven cells, dim, in the mono face.** The same width as the
+  `plan`, `agents` and `tasks` labels of activity-band, so the rows of both
+  mods start in one column under the app's proportional face.
+- **Use words, not marks.** `3 changed`, `2 unpushed`: a glyph the app's font
+  lacks is borrowed from another at another size.
+- **Change the shape tag with `EnvFacts`.** State outlives a reload, and facts
+  stored under the old type would be drawn with fields missing. No test.
+
+The order of the rows above the prompt is not this mod's to set.
+
+Not built, and not on the app's panel: a mark for a worktree, a warning on the
+default branch with changes, a warning when the shell has left the root.
+
+## What has been watched
+
+A headless session of 2.1.331 carrying the checkout beside a probe wrote the
+expected facts at each step: the start, an edit, a new file, a commit, a new
+branch, a detached `HEAD`, the way back, a linked worktree, a folder outside
+any repository, and a repository with no commit.
+
+The row has been watched once in the desktop app, on a scratch repository with
+a local remote, through eight steps: a clean copy, one change, two, a commit,
+a new branch, that branch pushed, a detached `HEAD`, a branch named in wide
+characters, and back to `main`. The report was one sentence for the whole
+walk, that all of it looked right, against a list that also asked about the
+label's alignment with another band's, the dim separators and the cut at a
+narrow width. So none of those three is confirmed by itself, and the last
+step was listed as `1 unpushed` where the engine answers 0 (the commit was
+on `origin/topic` by then): what that step showed is not known.
+
+Nobody has seen the row in a terminal. The test kit checks the tree a hook
+returns, never a surface's paint.
+
+## `rows.ts` stays plain
+
+It may not import a `claude-code` value; a type import is erased and is fine.
+`toFacts` turns the engine's three answers into what the row says and `envRow`
+lays that out, so both are tested as plain functions with literal answers.
+
+## Changes reach a session from the checkout
+
+`claude --plugin-dir plugin` for one session, or the `plugin` directory's path
+in `CLAUDE_CODE_PLUGIN_DIRS` for every session, loads it as `env-band@inline`.
+A mod loaded this way hot-reloads when the turn that changed a module ends,
+not while it runs.
+
+## Commands
+
+```bash
+claude plugin validate --strict plugin   # the plugin and every engine call it makes; warnings fail
+claude plugin test plugin                # plugin/**/*.test.ts in the engine's harness
+(cd plugin && tsc -p .)                  # only once plugin/.claude-plugin/types/ exists
+```
+
+`plugin/.claude-plugin/types/` is the engine's to write and is gitignored;
+`plugin/tsconfig.json` extends it. On 2.1.331 it was not there after headless
+`--plugin-dir` runs, nor after a desktop session that loaded the checkout from
+`CLAUDE_CODE_PLUGIN_DIRS`; what makes the engine write it is not known. Until
+it exists, type-check from a `tsconfig.json` kept outside the repository: the
+compiler options that the header of the build's `claude-code.d.ts` lists, and
+an `include` of that file with `plugin/hooks`, `plugin/types` and
+`plugin/tests`. The plugin-authoring skill names the file's path.
+
+`noEmit` stays in `plugin/tsconfig.json` itself: with the extended file
+missing, `tsc` otherwise writes a `.js` beside every source, and a `rows.js`
+beside `rows.ts` is a second module of the same name.
+
+Three traps in the checks:
+
+- `$.vcs` is marked experimental in the engine's types and was measured on
+  2.1.331 alone; check `claude --version` before trusting a result from
+  another build.
+- In a session with many MCP connectors the typed `$.tool.call` union becomes
+  too deep for `tsc` (TS2589) where a test calls a tool. The test's `call()`
+  helper casts for that reason; do not unwrap it.
+- A test's own `ui.render` hook is drawn as a row of its own beside the mod's,
+  so finding its text proves nothing about `next(e)`.
