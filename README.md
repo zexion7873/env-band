@@ -89,16 +89,19 @@ the changed files under each count:
 
 ```text
 /work/payments-api
-1 new
+■ 1 new
   docs/retries.md
-7 modified
+■ 7 modified
   README.md
   src/client.ts
   src/queue.ts
   src/retry.ts
   src/timeout.ts
-+2 more
+  +2 more
 ```
+
+The square is green for new, amber for modified and red for deleted or
+conflicted, and the folders before a name are dim.
 
 A kind with more than six files lists five. Press `+2 more` to list up to
 thirty in the card, and `show less` to put them away; one kind is expanded at a

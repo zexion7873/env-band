@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { ChangeKind, EnvFacts } from '../types'
-import { envCard, envRow, toFacts } from './rows'
+import { CARD_INDENT, envCard, envRow, toFacts } from './rows'
 import type { Span } from './rows'
 
 // Change the tag with EnvFacts: a reload then reads the stored facts as none, not as facts missing a field.
@@ -85,23 +85,41 @@ export const register: Register = on => {
       )
     }
 
-    const lines = envCard(known, await read($, expanded))
+    const card = envCard(known, await read($, expanded))
     return (
       <Box flexDirection="column">
         {below}
         <Box key="env" flexDirection="row" alignItems="center">
           {line}
           {/* The desktop pops an absolute hover reveal above its keyed Box as a card. No key on a Box inside it: a redraw would reopen the wrong card. */}
-          <Box position="absolute" top={0} left={0} display="none" hover={{ display: 'flex' }} flexDirection="column">
-            {lines.map(({ span, kind, expands }, i) =>
-              expands === undefined ? (
-                draw(span, i)
-              ) : (
-                <Button key={`rest:${kind}`} plain onPress={() => update($, expanded, () => expands)}>
-                  {span[0]}
-                </Button>
-              ),
-            )}
+          <Box
+            position="absolute"
+            top={0}
+            left={0}
+            display="none"
+            hover={{ display: 'flex' }}
+            flexDirection="column"
+            rowGap={0.5}
+          >
+            <Text>{card.path.map(draw)}</Text>
+            {card.groups.map(({ kind, head, files, rest }) => (
+              <Box flexDirection="column">
+                <Text>{head.map(draw)}</Text>
+                <Box flexDirection="column" paddingLeft={CARD_INDENT}>
+                  {files.map(file => (
+                    <Text>{file.map(draw)}</Text>
+                  ))}
+                </Box>
+                {/* The desktop's button is taller than a line and insets its label: without the padding its focus ring covers the file above, and the label leaves the files' column. */}
+                {rest && (
+                  <Box flexDirection="row" paddingLeft={CARD_INDENT / 2} paddingTop={0.75} paddingBottom={0.25}>
+                    <Button key={`rest:${kind}`} plain dimColor onPress={() => update($, expanded, () => rest.expands)}>
+                      {rest.label}
+                    </Button>
+                  </Box>
+                )}
+              </Box>
+            ))}
           </Box>
         </Box>
       </Box>

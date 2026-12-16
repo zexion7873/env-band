@@ -7,6 +7,7 @@ const MIN_NAME = 8
 export const SEP = ' · '
 // The desktop caps a hover card at 360px: a line of 50 cells was seen to wrap there, and wide letters take more than their cell.
 const CARD_COLS = 44
+export const CARD_INDENT = 2
 // The lines a kind takes under its count in the card, and the files it lists once expanded: the desktop does not scroll a card.
 const LISTED = 6
 const EXPANDED = 30
@@ -122,24 +123,45 @@ export const envRow = (facts: Omit<EnvFacts, 'path'>, cols: number): Span[] => {
   return fit(row, cols)
 }
 
-// `expands` makes the line a button: what a press leaves expanded.
-export type CardLine = { span: Span; kind?: ChangeKind; expands?: ChangeKind | null }
+// The words carry the meaning; a color only tells the groups apart at a glance.
+const SWATCH: Record<ChangeKind, TextProps['color']> = {
+  conflicted: 'error',
+  new: 'success',
+  modified: 'warning',
+  deleted: 'error',
+}
 
-export const envCard = ({ path, changes = {}, files = {} }: EnvFacts, expanded: ChangeKind | null): CardLine[] => [
-  { span: [clipStart(oneLine(path), CARD_COLS)] },
-  ...KINDS.flatMap((kind): CardLine[] => {
+// The name at full strength, the folders before it dim: a list is read by its names.
+const pathSpans = (path: string, max: number, style?: TextProps): Span[] => {
+  const cut = clipStart(oneLine(path), max)
+  // An untracked folder's path ends in a separator.
+  const name = cut.search(/[^\\/]+[\\/]*$/)
+  return name > 0 ? [[cut.slice(0, name), DIM], [cut.slice(name), style]] : [[cut, style]]
+}
+
+// `rest` is a button: its label, and the kind a press leaves expanded.
+export type CardGroup = { kind: ChangeKind; head: Span[]; files: Span[][]; rest?: { label: string; expands: ChangeKind | null } }
+
+export const envCard = (
+  { path, changes = {}, files = {} }: EnvFacts,
+  expanded: ChangeKind | null,
+): { path: Span[]; groups: CardGroup[] } => ({
+  path: pathSpans(path, CARD_COLS, { weight: 'semibold' }),
+  groups: KINDS.flatMap((kind): CardGroup[] => {
     const count = changes[kind] ?? 0
+    if (count === 0) return []
     const listed = files[kind] ?? []
     const isLong = count > LISTED
     const isExpanded = isLong && kind === expanded
     const shown = isLong && !isExpanded ? listed.slice(0, LISTED - 1) : listed
     const left = count - shown.length
-    const lines: CardLine[] = [
-      ...tally(count, kind).map(span => ({ span })),
-      ...shown.map((file): CardLine => ({ span: [`  ${clipStart(oneLine(file), CARD_COLS - 2)}`, DIM] })),
-    ]
-    if (isExpanded && left > 0) lines.push({ span: [`  and ${left} more`, DIM] })
-    if (isLong) lines.push({ span: [isExpanded ? 'show less' : `+${left} more`], kind, expands: isExpanded ? null : kind })
-    return lines
+    const group: CardGroup = {
+      kind,
+      head: [['■ ', { color: SWATCH[kind] }], ...tally(count, kind)],
+      files: shown.map(file => pathSpans(file, CARD_COLS - CARD_INDENT)),
+    }
+    if (isExpanded && left > 0) group.files.push([[`and ${left} more`, DIM]])
+    if (isLong) group.rest = { label: isExpanded ? 'show less' : `+${left} more`, expands: isExpanded ? null : kind }
+    return [group]
   }),
-]
+})

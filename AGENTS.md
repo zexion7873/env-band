@@ -126,6 +126,13 @@ says otherwise.
 - **Hold a card line to 44 cells.** The desktop's card is 360px; a line of 50
   was seen to wrap.
 - **Cut a path in the card at its start.** Its end names the file.
+- **Let the card be read by its names.** The folders before a name are dim, the
+  name is not, and the project's folder is semibold. Each kind's count opens
+  with a colored square; the word beside it carries the meaning, since deleted
+  and conflicted are both red.
+- **Keep room around the card's button.** The desktop draws it taller than a
+  line and insets its label: stacked as a plain line, its focus ring was seen to
+  cover the file above. No test.
 - **Draw one card, outside a terminal, and key no Box inside it.** The desktop
   makes a card of an absolute Box with `display="none"` and a hover of
   `display: 'flex'` under a keyed Box, and numbers those keyed Boxes by their
@@ -206,9 +213,10 @@ then lost the folder.
 
 The hover card has been watched in the desktop app: the path, two counts and
 their files, a long name on one line at 44 cells, a press on `+2 more` that
-left the card open, `show less`, and the card gone once the pointer left. Not
-watched there: a kind past thirty, a conflict, a deletion, and a card taller
-than the room above the row. The test kit checks the tree a hook returns, never
+left the card open, `show less`, and the card gone once the pointer left. A
+screenshot on sample facts shows all four kinds with their squares and dim
+folders. Not watched there: a kind past thirty, and a card taller than the room
+above the row. The test kit checks the tree a hook returns, never
 a surface's paint.
 
 ## `rows.ts` stays plain
