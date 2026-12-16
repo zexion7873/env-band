@@ -379,7 +379,11 @@ test('no row is wider than the width it was given', () => {
   expect(over({ folder: 'activity-band', branch: 'detached 61d0d63', isStatusUnknown: true })).toEqual([])
 })
 
-const card = (facts: EnvFacts, expanded: ChangeKind | null = null) => envCard(facts, expanded).map(line => line.span[0])
+// The card as it reads, a file indented under its count.
+const card = (facts: EnvFacts, expanded: ChangeKind | null = null) => {
+  const { path, groups } = envCard(facts, expanded)
+  return [text(path), ...groups.flatMap(g => [text(g.head), ...g.files.map(f => `  ${text(f)}`), ...(g.rest ? [g.rest.label] : [])])]
+}
 const edits = (n: number): VcsStatusResult => ({
   changes: Array.from({ length: n }, (_, i) => ({ path: `src/${i + 1}.ts`, state: 'modified' as const })),
   unpublished: 0,
@@ -390,8 +394,8 @@ test('the desktop row reveals a card with the path and the changed files; the te
   await start($)
 
   const desktop = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const drawn = (await desktop.findAll({ type: 'Text' })).filter(t => t.props.wrap === undefined).map(t => t.text)
-  expect(drawn.slice(-6)).toEqual(['/work/activity-band', '2 new', '  notes.md', '  band.test.ts', '1 modified', '  rows.ts'])
+  const shown = (await desktop.findAll({ type: 'Box' })).find(b => b.props.position === 'absolute')
+  expect(shown?.text).toBe('/work/activity-band■ 2 newnotes.mdband.test.ts■ 1 modifiedrows.ts')
   // The app takes its hover from the nearest keyed Box; a key inside the card would shift which card a redraw reopens.
   expect((await desktop.findAll({ type: 'Box' })).map(b => b.key).filter(k => k !== undefined)).toEqual(['env'])
   await desktop.unmount()
@@ -412,7 +416,7 @@ test('the card gives the folder the session works in, a linked worktree its own,
 test('the card lists six files of a kind, and past six gives five and how many are left', () => {
   expect(card(toFacts(ROOT, COPY, edits(6)))).toEqual([
     ROOT,
-    '6 modified',
+    '■ 6 modified',
     '  src/1.ts',
     '  src/2.ts',
     '  src/3.ts',
@@ -422,6 +426,34 @@ test('the card lists six files of a kind, and past six gives five and how many a
   ])
   expect(card(toFacts(ROOT, COPY, edits(7))).slice(-2)).toEqual(['  src/5.ts', '+2 more'])
   expect(card(toFacts(ROOT, COPY, edits(4000))).at(-1)).toBe('+3995 more')
+})
+
+test('the card dims the folders before a name, and gives each kind a colored square', () => {
+  const { path, groups } = envCard(
+    toFacts(ROOT, COPY, {
+      changes: [
+        { path: 'src/hooks/rows.ts', state: 'modified' },
+        { path: 'build/out/', state: 'untracked' },
+        { path: 'README.md', state: 'deleted' },
+        { path: 'a.ts', state: 'conflict' },
+      ],
+      unpublished: 0,
+    }),
+    null,
+  )
+  expect(path).toEqual([['/work/', { dimColor: true }], ['activity-band', { weight: 'semibold' }]])
+  expect(groups.map(g => [g.kind, g.head[0]?.[1]?.color])).toEqual([
+    ['conflicted', 'error'],
+    ['new', 'success'],
+    ['modified', 'warning'],
+    ['deleted', 'error'],
+  ])
+  expect(groups.map(g => g.files[0]?.map(([part, style]) => [part, style?.dimColor === true]))).toEqual([
+    [['a.ts', false]],
+    [['build/', true], ['out/', false]],
+    [['src/hooks/', true], ['rows.ts', false]],
+    [['README.md', false]],
+  ])
 })
 
 test('no more of a long list than the card can draw is kept in the state', () => {
@@ -455,7 +487,7 @@ test('a press on the rest of a list shows it in the card, and a second press put
   const seen = engine(on, { status: edits(7) })
   await start($)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const listed = async () => (await ui.findAll({ type: 'Text', text: /^ {2}src/ })).length
+  const listed = async () => (await ui.findAll({ type: 'Text', text: /^src\/\d\.ts$/ })).length
   expect(await listed()).toBe(5)
 
   await ui.press({ key: 'rest:modified' })
