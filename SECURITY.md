@@ -27,17 +27,20 @@ Worth knowing before you decide whether something is in scope.
   answer's root, main copy's root, branch and revision. The answer carries the
   remote's address; the mod uses only whether there is one.
 - It asks Claude Code for that repository's status: the list of uncommitted
-  entries, of which it keeps how many there are of each kind, and the count of
-  commits no remote branch holds. To answer, Claude Code runs `git status` in
-  the repository. The mod starts no process of its own.
+  entries, of which it keeps how many there are of each kind and the paths of
+  the first thirty, and the count of commits no remote branch holds. It opens
+  none of those files. To answer, Claude Code runs `git status` in the
+  repository. The mod starts no process of its own.
 - It hears each turn start, of which it uses only whether the turn is the main
   conversation's or a subagent's. It does not read the prompt.
 - It is handed every tool call and its result, of which it uses only whether
   the call was refused and whether the tool held it read-only. It keeps
   nothing of a call's arguments or its output.
-- It keeps the folder's name, the branch, the counts and whether the
-  status was unknown in the session's state, and draws them as text above the
-  prompt.
+- It keeps the folder's name and path, the branch, the counts, those file
+  paths and whether the status was unknown in the session's state, with
+  which kind the card has expanded, and draws them as text above the prompt.
+  The paths are drawn only in the card the row shows on hover, outside a
+  terminal: a screenshot or a shared screen with the card open shows them.
 - It writes no file and nothing to the per-plugin store.
 - It makes no network request and no model call.
 - The session starts, turns and tool calls it watches pass through with their

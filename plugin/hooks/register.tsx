@@ -1,11 +1,13 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { EnvFacts } from '../types'
-import { envRow, toFacts } from './rows'
+import type { ChangeKind, EnvFacts } from '../types'
+import { envCard, envRow, toFacts } from './rows'
+import type { Span } from './rows'
 
 // Change the tag with EnvFacts: a reload then reads the stored facts as none, not as facts missing a field.
-const facts = atom({ plugin: 'env-band', key: 'facts' } as const, null as EnvFacts | null, { shape: 'facts-2' })
+const facts = atom({ plugin: 'env-band', key: 'facts' } as const, null as EnvFacts | null, { shape: 'facts-3' })
+const expanded = atom({ plugin: 'env-band', key: 'expanded' } as const, null as ChangeKind | null)
 
 // A band that fails to read must not fail the turn or tool call it watches.
 const quiet = () => {}
@@ -66,18 +68,42 @@ export const register: Register = on => {
     const known = await read($, facts)
     if (known === null) return below
 
-    const { Box, Text } = $.ui.resolve(e)
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const draw = ([text, style = {}]: Span, i: number) => (
+      <Text key={`${i}`} {...style}>
+        {text}
+      </Text>
+    )
     // One Text, cut at the edge: sibling Texts wrap into columns once the line overflows.
+    const line = <Text wrap="truncate-end">{envRow(known, e.props.bodyColumns).map(draw)}</Text>
+    if (e.surface === 'terminal') {
+      return (
+        <Box flexDirection="column">
+          {below}
+          {line}
+        </Box>
+      )
+    }
+
+    const lines = envCard(known, await read($, expanded))
     return (
       <Box flexDirection="column">
         {below}
-        <Text wrap="truncate-end">
-          {envRow(known, e.props.bodyColumns).map(([text, style = {}], i) => (
-            <Text key={`${i}`} {...style}>
-              {text}
-            </Text>
-          ))}
-        </Text>
+        <Box key="env" flexDirection="row" alignItems="center">
+          {line}
+          {/* The desktop pops an absolute hover reveal above its keyed Box as a card. No key on a Box inside it: a redraw would reopen the wrong card. */}
+          <Box position="absolute" top={0} left={0} display="none" hover={{ display: 'flex' }} flexDirection="column">
+            {lines.map(({ span, kind, expands }, i) =>
+              expands === undefined ? (
+                draw(span, i)
+              ) : (
+                <Button key={`rest:${kind}`} plain onPress={() => update($, expanded, () => expands)}>
+                  {span[0]}
+                </Button>
+              ),
+            )}
+          </Box>
+        </Box>
       </Box>
     )
   })
