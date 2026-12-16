@@ -15,9 +15,10 @@ never shows an unpushed count.
 
 **An edit is not live while the turn that made it is still running.** A
 checkout loaded through `CLAUDE_CODE_PLUGIN_DIRS` reloads when that turn ends.
-An installed copy does not reload at all: it changes only when a new version
-lands on `main` and you run `claude plugin update`. A fix that tests green and
-is absent from the band is usually one of these two.
+An installed copy follows no checkout: it changes only when a new version lands
+on `main` and the plugin is updated, which a desktop session already open takes
+up. A fix that tests green and is absent from the band is usually one of these
+two.
 
 **Two tests pass against broken code, and the type check may have nothing to
 read.** A test's own `ui.render` hook is drawn as a row beside the mod's, so

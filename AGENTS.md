@@ -232,6 +232,10 @@ in `CLAUDE_CODE_PLUGIN_DIRS` for every session, loads it as `env-band@inline`.
 A mod loaded this way hot-reloads when the turn that changed a module ends,
 not while it runs.
 
+An installed copy changes only by a new version. `claude plugin update`, run
+inside an open desktop session, put 0.4.0 into that session although the command
+asks for a restart (seen once). A terminal session has not been tried.
+
 ## Commands
 
 ```bash
