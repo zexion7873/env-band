@@ -67,7 +67,9 @@ claude plugin marketplace update env-band
 claude plugin update env-band@env-band
 ```
 
-The new version applies to sessions started after the update.
+A session already open in the desktop app takes the new version, whatever the
+command says about a restart. If a session still draws the old row, start a new
+one.
 
 ## Uninstall
 

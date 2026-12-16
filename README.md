@@ -214,12 +214,12 @@ store.
 
 | Symptom | Check |
 |---|---|
-| No row at all | `claude plugin list` should show `env-band@env-band` as enabled. A session picks up plugins only when it starts, so open a new one after installing or updating. |
+| No row at all | `claude plugin list` should show `env-band@env-band` as enabled. A session picks up plugins only when it starts, so open a new one after installing. |
 | Row missing for a moment | It steps aside while Claude Code shows a survey above the prompt, and draws nothing until its first reading. |
 | No `unpushed` count | The repository has no remote, or every commit is already on some branch of it. |
 | A count is out of date | Something changed outside the session. The row reads again when the next turn starts. |
 | `status unknown` | Claude Code would not give this folder's status. Run `git status` there; if that works, [open a bug](https://github.com/zexion7873/env-band/issues/new?template=bug.yml). |
-| The old row after an update | An installed copy is keyed by its version: run `claude plugin marketplace update env-band`, then `claude plugin update env-band@env-band`, then start a new session. |
+| The old row after an update | An installed copy is keyed by its version: run `claude plugin marketplace update env-band`, then `claude plugin update env-band@env-band`. A session already open in the desktop app takes the new version; if one still draws the old row, start a new session. |
 
 ---
 
