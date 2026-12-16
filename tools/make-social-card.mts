@@ -16,7 +16,8 @@ const H = 640
 const FONT = "'Helvetica Neue', Helvetica, Arial, sans-serif"
 const BG = '#1c2230'
 const ACCENT = '#5b8fe0'
-// The whole sample row inside the panel: a narrower one would show the mod giving up the folder, its first fact.
+// The panel's width in cells: the row gives its kinds of change as one total there, and would lose the folder much narrower.
+const COLS = 64
 const SIZE = 25
 const CELL = 15
 const X = 96
@@ -28,7 +29,7 @@ process.stdout.write(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" heigh
 <text x="${X}" y="312" font-size="28" font-weight="700" fill="${ACCENT}">${accent}</text>
 <rect x="${X}" y="368" width="${W - X * 2}" height="100" rx="18" fill="${PANEL}"/>
 <g font-family="Menlo, Consolas, monospace" font-size="${SIZE}">
-${row(sample(100), { x: X + 40, y: 427, cell: CELL })}
+${row(sample(COLS), { x: X + 40, y: 427, cell: CELL })}
 </g>
 <text x="${X}" y="528" font-size="23" fill="#7d8592">${promise}. No network, no model calls, no files written.</text>
 </svg>
