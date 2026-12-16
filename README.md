@@ -4,7 +4,7 @@
 
 [![CI: check](https://github.com/zexion7873/env-band/actions/workflows/check.yml/badge.svg)](https://github.com/zexion7873/env-band/actions/workflows/check.yml)
 
-<img src="docs/band.svg" width="544" title="Drawn by the mod's own row builder from sample facts, not a screenshot." alt="The band's one row, drawn by the mod's own row builder from sample facts rather than a screenshot. A dimmed label, 'env', then the project folder 'payments-api', the branch 'fix/retry-timeout', '3 changed' and '2 unpushed', with a dimmed dot between each.">
+<img src="docs/band.svg" width="616" title="Drawn by the mod's own row builder from sample facts, not a screenshot." alt="The band's one row, drawn by the mod's own row builder from sample facts rather than a screenshot. A dimmed label, 'env', then the project folder 'payments-api', the branch 'fix/retry-timeout', '1 new', '2 modified' and '2 unpushed', with a dimmed dot between each.">
 
 **Shows the session's project folder, its Git branch and how much is
 uncommitted and unpushed, on one row above the Claude Code prompt, so you need
@@ -26,7 +26,7 @@ panel headed Environment. Close the panel and they are out of sight. env-band
 puts them on a row above the prompt:
 
 ```
-env    payments-api · fix/retry-timeout · 3 changed · 2 unpushed
+env    payments-api · fix/retry-timeout · 1 new · 2 modified · 2 unpushed
 ```
 
 The name is that panel's heading and nothing else: the mod reads no
@@ -38,17 +38,20 @@ environment variable and no `.env` file.
   name alone, as `env    notes`.
 - **The branch** is the one checked out. With none checked out the row says
   `detached 61d0d63`, the revision's first seven characters.
-- **`3 changed`** counts what is uncommitted, as Claude Code lists it: one for
-  each line `git status --short` prints, except that a rename is two. An
-  untracked folder is one, however many files it holds.
+- **`1 new · 2 modified`** counts what is uncommitted by kind, as Claude Code
+  lists it: `conflicted`, `new`, `modified` and `deleted`, each shown only when
+  there is one. A new file counts whether or not it is staged. A rename is one
+  new and one deleted, and an untracked folder is one new, however many files
+  it holds.
 - **`2 unpushed`** counts the commits on `HEAD` that no branch of the remote
   holds. A repository with no remote shows no such count.
 - **A clean copy shows no count:** `env    payments-api · main`.
 - **`status unknown`**, dimmed, stands where the counts would when Claude Code
   would not give the repository's status. A row with no count means clean.
 
-On a row too narrow for all of it the folder is cut, then left out, before the
-branch loses a character. The counts stay.
+On a row too narrow for all of it, several kinds become one total, `3 changed`.
+Then the folder is cut, then left out, before the branch loses a character.
+The counts stay.
 
 The row is read again when a turn of the main conversation starts, after each
 tool call that could have changed the copy, and when a turn ends. Nothing runs
@@ -103,12 +106,13 @@ The three reads are Claude Code's own answers, asked through its plugin API:
 2. which repository holds that folder: its root, its main copy's root, its
    branch, its revision, and whether it has a remote;
 3. that repository's status: the list of uncommitted entries, of which the mod
-   keeps the count, and the count of commits no remote branch holds.
+   keeps how many there are of each kind, and the count of commits no remote
+   branch holds.
 
 To answer the third, Claude Code runs `git status` in the repository. The mod
 starts no process of its own, but its read costs that one.
 
-The mod keeps one value: the folder's name, the branch, the two counts and
+The mod keeps one value: the folder's name, the branch, the counts and
 whether the status was unknown. It lives in the session's state, which ends
 with the session. Nothing is written to disk or to the per-plugin store.
 
@@ -119,8 +123,8 @@ with the session. Nothing is written to disk or to the per-plugin store.
   counted on this one, even while Git calls this branch ahead.
 - **No count of commits to pull.** A branch behind its upstream looks the
   same as one level with it.
-- **`changed` counts entries, not files.** An untracked folder is one and a
-  rename is two.
+- **The kinds count entries, not files.** An untracked folder is one new, and a
+  rename reads as one new and one deleted.
 - **The row follows the folder the session was started in.** A `cd` in the
   shell does not move it. Claude Code gives a status only for the session's
   own repository and its worktrees.
@@ -132,10 +136,10 @@ with the session. Nothing is written to disk or to the per-plugin store.
   of five files. A large repository has not been measured.
 - **Git only.** The reads would carry another system's answers if another
   plugin taught Claude Code one. None has been tried.
-- **Not staged, so unknown:** a merge in conflict, and a commit pushed from
-  inside a worktree that Claude Code made.
+- **Not staged, so unknown:** a commit pushed from inside a worktree that
+  Claude Code made.
 - **The reads are experimental.** Claude Code marks them so in its types, and
-  they were measured on 2.1.331 alone.
+  they were measured on 2.1.331, a merge in conflict on 2.1.337.
 - **Width is counted in terminal cells.** A CJK character counts as two. Under
   a proportional font the count is an estimate.
 - **Watched once, in the desktop app.** In the terminal the row is covered by

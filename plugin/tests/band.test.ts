@@ -84,14 +84,14 @@ const rows = async ($: Engine, surface: 'terminal' | 'desktop' = 'terminal') => 
 
 const text = (row: readonly Span[]) => row.map(([t]) => t).join('')
 
-const FACTS: EnvFacts = { folder: 'activity-band', branch: 'main', changed: 3, unpushed: 2 }
+const FACTS: EnvFacts = { folder: 'activity-band', branch: 'main', changes: { new: 2, modified: 1 }, unpushed: 2 }
 
-test('the row names the folder, the branch and both counts, as one line cut at the edge', async ($, on) => {
+test('the row names the folder, the branch and the counts, as one line cut at the edge', async ($, on) => {
   engine(on)
   await start($)
 
   for (const surface of ['terminal', 'desktop'] as const) {
-    expect(await rows($, surface)).toEqual([['truncate-end', 'env    activity-band · main · 3 changed · 2 unpushed']])
+    expect(await rows($, surface)).toEqual([['truncate-end', 'env    activity-band · main · 2 new · 1 modified · 2 unpushed']])
   }
 })
 
@@ -130,7 +130,7 @@ test('the band keeps what is beneath its row, and adds its one line', async ($, 
     const ui = await $.ui.mount({ ...BAND, surface })
     expect(await ui.keepsBeneath()).toBe(true)
     expect((await ui.findAll({ type: 'Text' })).filter(t => t.props.wrap !== undefined).map(t => t.text)).toEqual([
-      'env    activity-band · main · 3 changed · 2 unpushed',
+      'env    activity-band · main · 2 new · 1 modified · 2 unpushed',
     ])
     await ui.unmount()
   }
@@ -177,7 +177,7 @@ test('the row follows the copy from one reading to the next', async ($, on) => {
 
   world.status = { changes: [{ path: 'rows.ts', state: 'modified' }], unpublished: 0 }
   await call($, 'Edit', { file_path: `${ROOT}/rows.ts`, old_string: 'a', new_string: 'b' })
-  expect(await rows($)).toEqual([['truncate-end', 'env    activity-band · main · 1 changed']])
+  expect(await rows($)).toEqual([['truncate-end', 'env    activity-band · main · 1 modified']])
 
   world.copy = { ...COPY, branch: 'fix/cut-by-cells' }
   world.status = { changes: [], unpublished: 1 }
@@ -190,7 +190,7 @@ test('the row comes back after /clear, /resume and a fork, which no session.star
 
   await $.classic.SessionStart({ source: 'clear' })
   expect(seen.status).toBe(1)
-  expect(await rows($)).toEqual([['truncate-end', 'env    activity-band · main · 3 changed · 2 unpushed']])
+  expect(await rows($)).toEqual([['truncate-end', 'env    activity-band · main · 2 new · 1 modified · 2 unpushed']])
   await $.classic.SessionStart({ source: 'resume' })
   expect(seen.status).toBe(2)
   await $.classic.SessionStart({ source: 'fork' })
@@ -213,7 +213,7 @@ test('a read that fails leaves the call it watched as it was, and the row as it 
   await $.turn.start({ text: 'fix the bug', turnId: 't1' })
   await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
 
-  expect(await rows($)).toEqual([['truncate-end', 'env    activity-band · main · 3 changed · 2 unpushed']])
+  expect(await rows($)).toEqual([['truncate-end', 'env    activity-band · main · 2 new · 1 modified · 2 unpushed']])
 })
 
 test('of two reads made side by side, the one started last is the one shown', async ($, on) => {
@@ -239,25 +239,25 @@ test('of two reads made side by side, the one started last is the one shown', as
   release()
   await first
 
-  expect(await rows($)).toEqual([['truncate-end', 'env    activity-band · main · 3 changed · 2 unpushed']])
+  expect(await rows($)).toEqual([['truncate-end', 'env    activity-band · main · 2 new · 1 modified · 2 unpushed']])
 })
 
 test('a linked worktree is named after the main copy, on its own branch', () => {
   const copy = { ...COPY, root: `${ROOT}/.claude/worktrees/try-1`, branch: 'worktree-try-1' }
 
-  expect(toFacts(copy.root, copy, CLEAN)).toEqual({ folder: 'activity-band', branch: 'worktree-try-1', changed: 0, unpushed: 0 })
+  expect(toFacts(copy.root, copy, CLEAN)).toEqual({ folder: 'activity-band', branch: 'worktree-try-1', changes: {}, unpushed: 0 })
   expect(toFacts(copy.root, { ...copy, mainRoot: null }, CLEAN).folder).toBe('try-1')
 })
 
 test('a detached HEAD is named by its short revision', () => {
   expect(toFacts(ROOT, { ...COPY, branch: null }, CLEAN).branch).toBe('detached 61d0d63')
-  expect(toFacts(ROOT, { ...COPY, branch: null, revision: null }, CLEAN)).toEqual({ folder: 'activity-band', changed: 0, unpushed: 0 })
+  expect(toFacts(ROOT, { ...COPY, branch: null, revision: null }, CLEAN)).toEqual({ folder: 'activity-band', changes: {}, unpushed: 0 })
 })
 
 test('a repository with no remote has no unpushed count, whatever the engine counts', () => {
   const facts = toFacts(ROOT, { ...COPY, remote: null, defaultBranch: null }, { changes: [], unpublished: 3 })
 
-  expect(facts).toEqual({ folder: 'activity-band', branch: 'main', changed: 0 })
+  expect(facts).toEqual({ folder: 'activity-band', branch: 'main', changes: {} })
   expect(text(envRow(facts, 100))).toBe('env    activity-band · main')
 })
 
@@ -269,7 +269,7 @@ test('a status the engine would not give is said, dim, and not drawn as a clean 
   expect(envRow(facts, 100).at(-1)).toEqual(['status unknown', { dimColor: true }])
 })
 
-test('the changes are counted as the engine lists them: an untracked folder is one, a rename is two', () => {
+test('each change is counted under its kind as the engine lists it: an untracked folder is one new, a rename is one new and one deleted', () => {
   const renamed: VcsStatusResult = {
     changes: [
       { path: 'tracked.txt', state: 'deleted' },
@@ -279,7 +279,27 @@ test('the changes are counted as the engine lists them: an untracked folder is o
     unpublished: 0,
   }
 
-  expect(toFacts(ROOT, COPY, renamed).changed).toBe(3)
+  expect(toFacts(ROOT, COPY, renamed).changes).toEqual({ deleted: 1, new: 2 })
+})
+
+test('every state the engine names has its word, conflicts first, and a kind with none is left out', () => {
+  const every: VcsStatusResult = {
+    changes: [
+      { path: 'a', state: 'deleted' },
+      { path: 'b', state: 'modified' },
+      { path: 'c', state: 'modified' },
+      { path: 'd', state: 'untracked' },
+      { path: 'e', state: 'added' },
+      { path: 'f', state: 'added' },
+      { path: 'g', state: 'conflict' },
+    ],
+    unpublished: 0,
+  }
+
+  expect(text(envRow(toFacts(ROOT, COPY, every), 100))).toBe(
+    'env    activity-band · main · 1 conflicted · 3 new · 2 modified · 1 deleted',
+  )
+  expect(text(envRow({ folder: 'app', changes: { deleted: 4 } }, 100))).toBe('env    app · 4 deleted')
 })
 
 test('the folder is the last part of the path, whatever separates the parts', () => {
@@ -299,10 +319,21 @@ test('the label is seven cells, dim, in the mono face, and what parts two facts 
     [' · ', { dimColor: true }],
     ['main'],
     [' · ', { dimColor: true }],
-    ['3 changed', { tabular: true }],
+    ['2 new', { tabular: true }],
+    [' · ', { dimColor: true }],
+    ['1 modified', { tabular: true }],
     [' · ', { dimColor: true }],
     ['2 unpushed', { tabular: true }],
   ])
+})
+
+test('several kinds become one total before the folder loses a cell, and a lone kind stays', () => {
+  expect(text(envRow(FACTS, 61))).toBe('env    activity-band · main · 2 new · 1 modified · 2 unpushed')
+  expect(text(envRow(FACTS, 60))).toBe('env    activity-band · main · 3 changed · 2 unpushed')
+
+  const lone: EnvFacts = { folder: 'activity-band', branch: 'main', changes: { modified: 3 } }
+  expect(text(envRow(lone, 40))).toBe('env    activity-band · main · 3 modified')
+  expect(text(envRow(lone, 39))).toBe('env    activity-ba… · main · 3 modified')
 })
 
 test('the folder is cut, then left out, before the branch or a count loses a cell', () => {
@@ -313,11 +344,11 @@ test('the folder is cut, then left out, before the branch or a count loses a cel
 })
 
 test('a wide-character folder or branch is cut by cells, not by characters', () => {
-  const wideFolder: EnvFacts = { folder: '資料夾名稱很長', branch: 'main', changed: 3 }
+  const wideFolder: EnvFacts = { folder: '資料夾名稱很長', branch: 'main', changes: { new: 1, modified: 2 } }
   expect(text(envRow(wideFolder, 34))).toBe('env    資料夾… · main · 3 changed')
   expect(text(envRow(wideFolder, 33))).toBe('env    main · 3 changed')
 
-  const wideBranch: EnvFacts = { folder: 'app', branch: '修正寬字元的截斷問題', changed: 3 }
+  const wideBranch: EnvFacts = { folder: 'app', branch: '修正寬字元的截斷問題', changes: { new: 1, modified: 2 } }
   expect(text(envRow(wideBranch, 30))).toBe('env    修正寬字元… · 3 changed')
 
   expect(text(envRow({ folder: '資料夾名稱很長' }, 14))).toBe('env    資料夾…')
@@ -329,6 +360,6 @@ test('no row is wider than the width it was given', () => {
 
   expect(over(FACTS)).toEqual([])
   expect(over({ folder: 'notes' })).toEqual([])
-  expect(over({ folder: '資料夾名稱很長', branch: '修正寬字元的截斷問題', changed: 12, unpushed: 345 })).toEqual([])
+  expect(over({ folder: '資料夾名稱很長', branch: '修正寬字元的截斷問題', changes: { conflicted: 1, new: 7, modified: 3, deleted: 1 }, unpushed: 345 })).toEqual([])
   expect(over({ folder: 'activity-band', branch: 'detached 61d0d63', isStatusUnknown: true })).toEqual([])
 })

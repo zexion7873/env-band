@@ -1,6 +1,6 @@
-import type { TextProps, VcsStatusResult, VcsWorkingCopy } from 'claude-code'
+import type { TextProps, VcsChange, VcsStatusResult, VcsWorkingCopy } from 'claude-code'
 
-import type { EnvFacts } from '../types'
+import type { ChangeKind, EnvFacts } from '../types'
 
 // A folder cut shorter than this names nothing, so it is left out instead.
 const MIN_NAME = 8
@@ -11,6 +11,17 @@ const LABEL = 7
 const named = (name: string): Span => [name.padEnd(LABEL), { dimColor: true, mono: true }]
 
 export type Span = [text: string, style?: TextProps]
+
+// Whether a new file was staged yet is not news to the row.
+const KIND: Record<VcsChange['state'], ChangeKind> = {
+  conflict: 'conflicted',
+  untracked: 'new',
+  added: 'new',
+  modified: 'modified',
+  deleted: 'deleted',
+}
+// The order they are drawn in.
+const KINDS: readonly ChangeKind[] = ['conflicted', 'new', 'modified', 'deleted']
 
 const WIDE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹯＀-｠￠-￦\u{1f300}-\u{1faff}]/u
 const width = (ch: string) => (WIDE.test(ch) ? 2 : 1)
@@ -58,23 +69,32 @@ export const toFacts = (root: string, copy: VcsWorkingCopy | null, status: VcsSt
   if (copy.branch !== null) facts.branch = oneLine(copy.branch)
   else if (copy.revision !== null) facts.branch = `detached ${copy.revision.slice(0, 7)}`
   if (status.unknown !== undefined) return { ...facts, isStatusUnknown: true }
-  facts.changed = status.changes.length
+  facts.changes = {}
+  for (const { state } of status.changes) facts.changes[KIND[state]] = (facts.changes[KIND[state]] ?? 0) + 1
   // With no remote the engine counts every commit as unpublished, and none of them can be pushed anywhere.
   if (copy.remote !== null) facts.unpushed = status.unpublished
   return facts
 }
 
+const tally = (n: number, word: string): Span[] => (n > 0 ? [[`${n} ${word}`, { tabular: true }]] : [])
+const taken = (counts: readonly Span[]) => counts.reduce((n, [text]) => n + SEP.length + text.length, 0)
+
 export const envRow = (facts: EnvFacts, cols: number): Span[] => {
-  const counts: Span[] = []
+  const { folder, branch, changes = {} } = facts
+  const kinds = KINDS.flatMap(kind => tally(changes[kind] ?? 0, kind))
+  const total = tally(KINDS.reduce((n, kind) => n + (changes[kind] ?? 0), 0), 'changed')
   // No count where none could be read: a row with none reads as a clean copy.
-  if (facts.isStatusUnknown === true) counts.push(['status unknown', DIM])
-  if (facts.changed !== undefined && facts.changed > 0) counts.push([`${facts.changed} changed`, { tabular: true }])
-  if (facts.unpushed !== undefined && facts.unpushed > 0) counts.push([`${facts.unpushed} unpushed`, { tabular: true }])
+  const unknown: Span[] = facts.isStatusUnknown === true ? [['status unknown', DIM]] : []
+  const unpushed = tally(facts.unpushed ?? 0, 'unpushed')
+
+  // Several kinds are a detail the total can stand for; a cut name is lost.
+  const names = cells(folder) + (branch === undefined ? 0 : SEP.length + cells(branch))
+  const isSplit = kinds.length < 2 || LABEL + names + taken([...kinds, ...unpushed]) <= cols
+  const counts = [...unknown, ...(isSplit ? kinds : total), ...unpushed]
 
   // The counts are short and are the news, so the names get what they leave.
-  const room = cols - LABEL - counts.reduce((n, [text]) => n + SEP.length + text.length, 0)
+  const room = cols - LABEL - taken(counts)
   const row: Span[] = [named('env')]
-  const { folder, branch } = facts
   if (branch === undefined) {
     row.push([clip(folder, room)])
   } else {

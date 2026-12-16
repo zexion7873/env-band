@@ -7,7 +7,7 @@ export const PANEL = '#262624'
 const TEXT = '#e8e6e3'
 const DIM = '#9b9993'
 
-const FACTS = { folder: 'payments-api', branch: 'fix/retry-timeout', changed: 3, unpushed: 2 }
+const FACTS = { folder: 'payments-api', branch: 'fix/retry-timeout', changes: { new: 1, modified: 2 }, unpushed: 2 }
 
 export const sample = (cols: number): Span[] => envRow(FACTS, cols)
 

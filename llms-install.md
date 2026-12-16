@@ -54,8 +54,8 @@ configure.
 A session gains a plugin only at session start, so the row does not appear in
 sessions that were already open, usually including the one you are running in.
 Tell the user what to expect in their next session: a row that starts with
-`env`, then the folder's name, the branch, and a count for whatever is
-uncommitted or unpushed. A clean copy shows no count.
+`env`, then the folder's name, the branch, and counts for whatever is
+uncommitted, by kind, or unpushed. A clean copy shows no count.
 
 ## Update
 

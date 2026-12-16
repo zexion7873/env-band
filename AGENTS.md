@@ -61,7 +61,7 @@ most near 57, on a repository of five files.
 - `changes` is one entry for each line `git status --short` prints, but a
   rename is two (`deleted` and `added`). An untracked folder is one entry
   however many files it holds. A staged new file is `added`, an unstaged edit
-  `modified`.
+  `modified`, a file a merge left in conflict `conflict` (2.1.337).
 - `unpublished` is the commits on `HEAD` that no remote-tracking branch holds,
   whichever branch is the upstream. It is the commits ahead of the upstream
   only while no other remote branch holds them: `main` one commit ahead of
@@ -82,10 +82,10 @@ most near 57, on a repository of five files.
 - The main copy lists the engine's `.claude/` folder as one untracked change
   once a worktree was made under it.
 
-Not staged, so unknown: a merge conflict, a branch behind its upstream, a
-commit pushed from inside a worktree the engine made (the types say such a
-copy counts from where it began, not from its remote), a repository of real
-size, and any system but Git.
+Not staged, so unknown: a branch behind its upstream, a commit pushed
+from inside a worktree the engine made (the types say such a copy counts from
+where it began, not from its remote), a repository of real size, and any
+system but Git.
 
 ## What the band must keep doing
 
@@ -99,15 +99,20 @@ says otherwise.
   `mainRoot`, so a session in a linked worktree keeps the project's name and
   is told apart by its branch.
 - **Show the folder alone outside a repository,** and ask for no status there.
-- **Show no count on a clean copy.** `0 changed` is noise on a row that is
+- **Show no count on a clean copy.** `0 modified` is noise on a row that is
   always there.
 - **Leave out the unpushed count where there is no remote.** The engine counts
   every commit there, a number that only grows and that no push can clear.
 - **Say when the status could not be read.** `status unknown`, dim: a row with
   no count reads as a clean copy.
 - **Name a detached `HEAD` by its short revision,** `detached 61d0d63`.
-- **Count the changes as the engine lists them.** `3 changed` is entries, not
-  files: an untracked folder is one, a rename is two.
+- **Count the changes by kind, as the engine lists them.** `1 new · 2 modified`
+  is entries, not files: an untracked folder is one new, a rename one new and
+  one deleted. `untracked` and `added` are both `new`. Conflicts come first,
+  and a kind with none is left out.
+- **Give several kinds as one total before a name loses a cell.** `3 changed`
+  stands only where the kinds do not fit beside the whole folder and branch. A
+  lone kind stays as it is: the total would say less in about the same width.
 - **Draw nothing before the first reading.** The stored facts start null.
 - **Keep what is beneath its row.** The `AbovePrompt` hook awaits `next(e)` and
   returns it above its own line. Each mod's row is asked for alone (2.1.331),
@@ -144,7 +149,7 @@ says otherwise.
 - **Give the label seven cells, dim, in the mono face.** The same width as the
   `plan`, `agents` and `tasks` labels of activity-band, so the rows of both
   mods start in one column under the app's proportional face.
-- **Use words, not marks.** `3 changed`, `2 unpushed`: a glyph the app's font
+- **Use words, not marks.** `2 modified`, `2 unpushed`: a glyph the app's font
   lacks is borrowed from another at another size.
 - **Change the shape tag with `EnvFacts`.** State outlives a reload, and facts
   stored under the old type would be drawn with fields missing. No test.
@@ -167,12 +172,20 @@ a new branch, that branch pushed, a detached `HEAD`, a branch named in wide
 characters, and back to `main`. The report was one sentence for the whole
 walk, that all of it looked right, against a list that also asked about the
 label's alignment with another band's, the dim separators and the cut at a
-narrow width. So none of those three is confirmed by itself, and the last
+narrow width. So that walk confirms none of those three by itself, and its last
 step was listed as `1 unpushed` where the engine answers 0 (the commit was
 on `origin/topic` by then): what that step showed is not known.
 
-Nobody has seen the row in a terminal. The test kit checks the tree a hook
-returns, never a surface's paint.
+That walk was on the row that gave one total. A desktop screenshot of the kinds,
+with this checkout loaded and at full width, shows `1 new · 11 modified` on one
+row, the separators dimmer than the words, and the facts starting in the column
+where another screenshot has the `plan` row's. The cut at a narrow width has not
+been seen in the desktop app.
+
+In a terminal (2.1.337, tmux, this checkout with one new file and seven edits)
+the row read `1 new · 7 modified`, then `8 changed` as the window narrowed,
+then lost the folder. The test kit checks the tree a hook returns, never a
+surface's paint.
 
 ## `rows.ts` stays plain
 
@@ -217,8 +230,8 @@ install section and `llms-install.md` name the same version.
 Three traps in the checks:
 
 - `$.vcs` is marked experimental in the engine's types and was measured on
-  2.1.331 alone; check `claude --version` before trusting a result from
-  another build.
+  2.1.331, a conflict on 2.1.337; check `claude --version` before trusting a
+  result from another build.
 - In a session with many MCP connectors the typed `$.tool.call` union becomes
   too deep for `tsc` (TS2589) where a test calls a tool. The test's `call()`
   helper casts for that reason; do not unwrap it.

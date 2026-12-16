@@ -5,7 +5,7 @@ import type { EnvFacts } from '../types'
 import { envRow, toFacts } from './rows'
 
 // Change the tag with EnvFacts: a reload then reads the stored facts as none, not as facts missing a field.
-const facts = atom({ plugin: 'env-band', key: 'facts' } as const, null as EnvFacts | null, { shape: 'facts-1' })
+const facts = atom({ plugin: 'env-band', key: 'facts' } as const, null as EnvFacts | null, { shape: 'facts-2' })
 
 // A band that fails to read must not fail the turn or tool call it watches.
 const quiet = () => {}
