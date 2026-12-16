@@ -2,9 +2,11 @@ import type { On, VcsStatusResult, VcsWorkingCopy } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-import { cells, envRow, toFacts } from '../hooks/rows'
+import { cells, envCard, envRow, toFacts } from '../hooks/rows'
 import type { Span } from '../hooks/rows'
-import type { EnvFacts } from '../types'
+import type { ChangeKind, EnvFacts } from '../types'
+
+type RowFacts = Parameters<typeof envRow>[0]
 
 const BAND = {
   plugin: 'env-band',
@@ -84,7 +86,7 @@ const rows = async ($: Engine, surface: 'terminal' | 'desktop' = 'terminal') => 
 
 const text = (row: readonly Span[]) => row.map(([t]) => t).join('')
 
-const FACTS: EnvFacts = { folder: 'activity-band', branch: 'main', changes: { new: 2, modified: 1 }, unpushed: 2 }
+const FACTS: RowFacts = { folder: 'activity-band', branch: 'main', changes: { new: 2, modified: 1 }, unpushed: 2 }
 
 test('the row names the folder, the branch and the counts, as one line cut at the edge', async ($, on) => {
   engine(on)
@@ -245,26 +247,39 @@ test('of two reads made side by side, the one started last is the one shown', as
 test('a linked worktree is named after the main copy, on its own branch', () => {
   const copy = { ...COPY, root: `${ROOT}/.claude/worktrees/try-1`, branch: 'worktree-try-1' }
 
-  expect(toFacts(copy.root, copy, CLEAN)).toEqual({ folder: 'activity-band', branch: 'worktree-try-1', changes: {}, unpushed: 0 })
+  expect(toFacts(copy.root, copy, CLEAN)).toEqual({
+    folder: 'activity-band',
+    path: `${ROOT}/.claude/worktrees/try-1`,
+    branch: 'worktree-try-1',
+    changes: {},
+    files: {},
+    unpushed: 0,
+  })
   expect(toFacts(copy.root, { ...copy, mainRoot: null }, CLEAN).folder).toBe('try-1')
 })
 
 test('a detached HEAD is named by its short revision', () => {
   expect(toFacts(ROOT, { ...COPY, branch: null }, CLEAN).branch).toBe('detached 61d0d63')
-  expect(toFacts(ROOT, { ...COPY, branch: null, revision: null }, CLEAN)).toEqual({ folder: 'activity-band', changes: {}, unpushed: 0 })
+  expect(toFacts(ROOT, { ...COPY, branch: null, revision: null }, CLEAN)).toEqual({
+    folder: 'activity-band',
+    path: ROOT,
+    changes: {},
+    files: {},
+    unpushed: 0,
+  })
 })
 
 test('a repository with no remote has no unpushed count, whatever the engine counts', () => {
   const facts = toFacts(ROOT, { ...COPY, remote: null, defaultBranch: null }, { changes: [], unpublished: 3 })
 
-  expect(facts).toEqual({ folder: 'activity-band', branch: 'main', changes: {} })
+  expect(facts).toEqual({ folder: 'activity-band', path: ROOT, branch: 'main', changes: {}, files: {} })
   expect(text(envRow(facts, 100))).toBe('env    activity-band · main')
 })
 
 test('a status the engine would not give is said, dim, and not drawn as a clean copy', () => {
   const facts = toFacts(ROOT, COPY, { unknown: "not a Git folder of this session's trusted repository" })
 
-  expect(facts).toEqual({ folder: 'activity-band', branch: 'main', isStatusUnknown: true })
+  expect(facts).toEqual({ folder: 'activity-band', path: ROOT, branch: 'main', isStatusUnknown: true })
   expect(text(envRow(facts, 100))).toBe('env    activity-band · main · status unknown')
   expect(envRow(facts, 100).at(-1)).toEqual(['status unknown', { dimColor: true }])
 })
@@ -303,9 +318,9 @@ test('every state the engine names has its word, conflicts first, and a kind wit
 })
 
 test('the folder is the last part of the path, whatever separates the parts', () => {
-  expect(toFacts('/work/notes/', null, null)).toEqual({ folder: 'notes' })
-  expect(toFacts('C:\\work\\notes', null, null)).toEqual({ folder: 'notes' })
-  expect(toFacts('/', null, null)).toEqual({ folder: '/' })
+  expect(toFacts('/work/notes/', null, null)).toEqual({ folder: 'notes', path: '/work/notes/' })
+  expect(toFacts('C:\\work\\notes', null, null).folder).toBe('notes')
+  expect(toFacts('/', null, null).folder).toBe('/')
 })
 
 test('a branch another system answers over several lines is drawn on one', () => {
@@ -331,7 +346,7 @@ test('several kinds become one total before the folder loses a cell, and a lone 
   expect(text(envRow(FACTS, 61))).toBe('env    activity-band · main · 2 new · 1 modified · 2 unpushed')
   expect(text(envRow(FACTS, 60))).toBe('env    activity-band · main · 3 changed · 2 unpushed')
 
-  const lone: EnvFacts = { folder: 'activity-band', branch: 'main', changes: { modified: 3 } }
+  const lone: RowFacts = { folder: 'activity-band', branch: 'main', changes: { modified: 3 } }
   expect(text(envRow(lone, 40))).toBe('env    activity-band · main · 3 modified')
   expect(text(envRow(lone, 39))).toBe('env    activity-ba… · main · 3 modified')
 })
@@ -344,11 +359,11 @@ test('the folder is cut, then left out, before the branch or a count loses a cel
 })
 
 test('a wide-character folder or branch is cut by cells, not by characters', () => {
-  const wideFolder: EnvFacts = { folder: '資料夾名稱很長', branch: 'main', changes: { new: 1, modified: 2 } }
+  const wideFolder: RowFacts = { folder: '資料夾名稱很長', branch: 'main', changes: { new: 1, modified: 2 } }
   expect(text(envRow(wideFolder, 34))).toBe('env    資料夾… · main · 3 changed')
   expect(text(envRow(wideFolder, 33))).toBe('env    main · 3 changed')
 
-  const wideBranch: EnvFacts = { folder: 'app', branch: '修正寬字元的截斷問題', changes: { new: 1, modified: 2 } }
+  const wideBranch: RowFacts = { folder: 'app', branch: '修正寬字元的截斷問題', changes: { new: 1, modified: 2 } }
   expect(text(envRow(wideBranch, 30))).toBe('env    修正寬字元… · 3 changed')
 
   expect(text(envRow({ folder: '資料夾名稱很長' }, 14))).toBe('env    資料夾…')
@@ -356,10 +371,101 @@ test('a wide-character folder or branch is cut by cells, not by characters', () 
 
 test('no row is wider than the width it was given', () => {
   const widths = Array.from({ length: 120 }, (_, i) => i + 1)
-  const over = (facts: EnvFacts) => widths.filter(cols => cells(text(envRow(facts, cols))) > cols)
+  const over = (facts: RowFacts) => widths.filter(cols => cells(text(envRow(facts, cols))) > cols)
 
   expect(over(FACTS)).toEqual([])
   expect(over({ folder: 'notes' })).toEqual([])
   expect(over({ folder: '資料夾名稱很長', branch: '修正寬字元的截斷問題', changes: { conflicted: 1, new: 7, modified: 3, deleted: 1 }, unpushed: 345 })).toEqual([])
   expect(over({ folder: 'activity-band', branch: 'detached 61d0d63', isStatusUnknown: true })).toEqual([])
+})
+
+const card = (facts: EnvFacts, expanded: ChangeKind | null = null) => envCard(facts, expanded).map(line => line.span[0])
+const edits = (n: number): VcsStatusResult => ({
+  changes: Array.from({ length: n }, (_, i) => ({ path: `src/${i + 1}.ts`, state: 'modified' as const })),
+  unpublished: 0,
+})
+
+test('the desktop row reveals a card with the path and the changed files; the terminal draws none', async ($, on) => {
+  engine(on)
+  await start($)
+
+  const desktop = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const drawn = (await desktop.findAll({ type: 'Text' })).filter(t => t.props.wrap === undefined).map(t => t.text)
+  expect(drawn.slice(-6)).toEqual(['/work/activity-band', '2 new', '  notes.md', '  band.test.ts', '1 modified', '  rows.ts'])
+  // The app takes its hover from the nearest keyed Box; a key inside the card would shift which card a redraw reopens.
+  expect((await desktop.findAll({ type: 'Box' })).map(b => b.key).filter(k => k !== undefined)).toEqual(['env'])
+  await desktop.unmount()
+
+  const terminal = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await terminal.find({ type: 'Text', text: /notes\.md/ })).toBeUndefined()
+  await terminal.unmount()
+})
+
+test('the card gives the folder the session works in, a linked worktree its own, and no more where there is nothing to list', () => {
+  const worktree = `${ROOT}/.claude/worktrees/try-1`
+
+  expect(card(toFacts(worktree, { ...COPY, root: worktree }, CLEAN))).toEqual([worktree])
+  expect(card(toFacts('/work/notes', null, null))).toEqual(['/work/notes'])
+  expect(card(toFacts(ROOT, COPY, { unknown: 'no' }))).toEqual([ROOT])
+})
+
+test('the card lists six files of a kind, and past six gives five and how many are left', () => {
+  expect(card(toFacts(ROOT, COPY, edits(6)))).toEqual([
+    ROOT,
+    '6 modified',
+    '  src/1.ts',
+    '  src/2.ts',
+    '  src/3.ts',
+    '  src/4.ts',
+    '  src/5.ts',
+    '  src/6.ts',
+  ])
+  expect(card(toFacts(ROOT, COPY, edits(7))).slice(-2)).toEqual(['  src/5.ts', '+2 more'])
+  expect(card(toFacts(ROOT, COPY, edits(4000))).at(-1)).toBe('+3995 more')
+})
+
+test('no more of a long list than the card can draw is kept in the state', () => {
+  expect(toFacts(ROOT, COPY, edits(4000)).files?.modified).toHaveLength(30)
+})
+
+test('a long path in the card loses its start, not the file it names, and is counted in cells', () => {
+  const at = (path: string) => card(toFacts(ROOT, COPY, { changes: [{ path, state: 'added' }], unpublished: 0 })).at(-1) ?? ''
+
+  expect(at(`${'a/'.repeat(40)}rows.ts`)).toBe(`  …${'a/'.repeat(17)}rows.ts`)
+  expect(cells(at(`${'資料夾/'.repeat(20)}說明.md`))).toBeLessThanOrEqual(44)
+  expect(at(`${'資料夾/'.repeat(20)}說明.md`).endsWith('資料夾/說明.md')).toBe(true)
+  expect(at('odd\nname.ts')).toBe('  odd name.ts')
+})
+
+test('an expanded kind lists up to thirty files, says how many are still left, and offers the way back', () => {
+  const seven = card(toFacts(ROOT, COPY, edits(7)), 'modified')
+  expect(seven).toHaveLength(10)
+  expect(seven.slice(-2)).toEqual(['  src/7.ts', 'show less'])
+
+  const many = card(toFacts(ROOT, COPY, edits(4000)), 'modified')
+  expect(many).toHaveLength(34)
+  expect(many.slice(-3)).toEqual(['  src/30.ts', '  and 3970 more', 'show less'])
+
+  // Another kind's expansion leaves this one as it was, and a short list has nothing to expand.
+  expect(card(toFacts(ROOT, COPY, edits(7)), 'new').at(-1)).toBe('+2 more')
+  expect(card(toFacts(ROOT, COPY, edits(6)), 'modified').at(-1)).toBe('  src/6.ts')
+})
+
+test('a press on the rest of a list shows it in the card, and a second press puts it away', async ($, on) => {
+  const seen = engine(on, { status: edits(7) })
+  await start($)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const listed = async () => (await ui.findAll({ type: 'Text', text: /^ {2}src/ })).length
+  expect(await listed()).toBe(5)
+
+  await ui.press({ key: 'rest:modified' })
+  expect(await listed()).toBe(7)
+  expect((await ui.find({ key: 'rest:modified' }))?.text).toBe('show less')
+
+  await ui.press({ key: 'rest:modified' })
+  expect(await listed()).toBe(5)
+  expect((await ui.find({ key: 'rest:modified' }))?.text).toBe('+2 more')
+  // A press reads nothing again.
+  expect(seen.status).toBe(1)
+  await ui.unmount()
 })

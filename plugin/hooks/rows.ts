@@ -5,6 +5,11 @@ import type { ChangeKind, EnvFacts } from '../types'
 // A folder cut shorter than this names nothing, so it is left out instead.
 const MIN_NAME = 8
 export const SEP = ' · '
+// The desktop caps a hover card at 360px: a line of 50 cells was seen to wrap there, and wide letters take more than their cell.
+const CARD_COLS = 44
+// The lines a kind takes under its count in the card, and the files it lists once expanded: the desktop does not scroll a card.
+const LISTED = 6
+const EXPANDED = 30
 const DIM: TextProps = { dimColor: true }
 // One width with the sibling bands' labels, in the mono face, so every row starts in one column under a proportional face too.
 const LABEL = 7
@@ -40,6 +45,10 @@ export const clip = (s: string, max: number) => {
   return `${out.trimEnd()}…`
 }
 
+const reversed = (s: string) => [...s].reverse().join('')
+// A path is cut at its start: its end names the file.
+const clipStart = (s: string, max: number) => reversed(clip(reversed(s), max))
+
 // The layout below gives way in order of worth; this holds the row to `cols` where even the least of it is too wide.
 const fit = (row: Span[], cols: number): Span[] => {
   const out: Span[] = []
@@ -63,14 +72,20 @@ const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 const base = (path: string) => oneLine(path.split(/[\\/]+/).filter(part => part !== '').pop() ?? path)
 
 export const toFacts = (root: string, copy: VcsWorkingCopy | null, status: VcsStatusResult | null): EnvFacts => {
-  if (copy === null || status === null) return { folder: base(root) }
+  if (copy === null || status === null) return { folder: base(root), path: root }
   // A linked worktree's own folder is named after the worktree; the main copy's is the project.
-  const facts: EnvFacts = { folder: base(copy.mainRoot ?? copy.root) }
+  const facts: EnvFacts = { folder: base(copy.mainRoot ?? copy.root), path: copy.root }
   if (copy.branch !== null) facts.branch = oneLine(copy.branch)
   else if (copy.revision !== null) facts.branch = `detached ${copy.revision.slice(0, 7)}`
   if (status.unknown !== undefined) return { ...facts, isStatusUnknown: true }
   facts.changes = {}
-  for (const { state } of status.changes) facts.changes[KIND[state]] = (facts.changes[KIND[state]] ?? 0) + 1
+  facts.files = {}
+  for (const { path, state } of status.changes) {
+    const kind = KIND[state]
+    facts.changes[kind] = (facts.changes[kind] ?? 0) + 1
+    const listed = (facts.files[kind] ??= [])
+    if (listed.length < EXPANDED) listed.push(path)
+  }
   // With no remote the engine counts every commit as unpublished, and none of them can be pushed anywhere.
   if (copy.remote !== null) facts.unpushed = status.unpublished
   return facts
@@ -79,7 +94,7 @@ export const toFacts = (root: string, copy: VcsWorkingCopy | null, status: VcsSt
 const tally = (n: number, word: string): Span[] => (n > 0 ? [[`${n} ${word}`, { tabular: true }]] : [])
 const taken = (counts: readonly Span[]) => counts.reduce((n, [text]) => n + SEP.length + text.length, 0)
 
-export const envRow = (facts: EnvFacts, cols: number): Span[] => {
+export const envRow = (facts: Omit<EnvFacts, 'path'>, cols: number): Span[] => {
   const { folder, branch, changes = {} } = facts
   const kinds = KINDS.flatMap(kind => tally(changes[kind] ?? 0, kind))
   const total = tally(KINDS.reduce((n, kind) => n + (changes[kind] ?? 0), 0), 'changed')
@@ -106,3 +121,25 @@ export const envRow = (facts: EnvFacts, cols: number): Span[] => {
   for (const count of counts) row.push([SEP, DIM], count)
   return fit(row, cols)
 }
+
+// `expands` makes the line a button: what a press leaves expanded.
+export type CardLine = { span: Span; kind?: ChangeKind; expands?: ChangeKind | null }
+
+export const envCard = ({ path, changes = {}, files = {} }: EnvFacts, expanded: ChangeKind | null): CardLine[] => [
+  { span: [clipStart(oneLine(path), CARD_COLS)] },
+  ...KINDS.flatMap((kind): CardLine[] => {
+    const count = changes[kind] ?? 0
+    const listed = files[kind] ?? []
+    const isLong = count > LISTED
+    const isExpanded = isLong && kind === expanded
+    const shown = isLong && !isExpanded ? listed.slice(0, LISTED - 1) : listed
+    const left = count - shown.length
+    const lines: CardLine[] = [
+      ...tally(count, kind).map(span => ({ span })),
+      ...shown.map((file): CardLine => ({ span: [`  ${clipStart(oneLine(file), CARD_COLS - 2)}`, DIM] })),
+    ]
+    if (isExpanded && left > 0) lines.push({ span: [`  and ${left} more`, DIM] })
+    if (isLong) lines.push({ span: [isExpanded ? 'show less' : `+${left} more`], kind, expands: isExpanded ? null : kind })
+    return lines
+  }),
+]

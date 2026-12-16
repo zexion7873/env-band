@@ -48,6 +48,10 @@ environment variable and no `.env` file.
 - **A clean copy shows no count:** `env    payments-api · main`.
 - **`status unknown`**, dimmed, stands where the counts would when Claude Code
   would not give the repository's status. A row with no count means clean.
+- **A card on hover** (desktop app): the full path of the folder, then the
+  changed files under each count. A kind with more than six lists five and a
+  `+2 more` to press, which lists up to thirty in the card, one kind at a time.
+  A long path loses its start, not the file's name.
 
 On a row too narrow for all of it, several kinds become one total, `3 changed`.
 Then the folder is cut, then left out, before the branch loses a character.
@@ -98,7 +102,7 @@ plugin.
 | `turn.start` | only whether the turn is the main conversation's or a subagent's, not the prompt; for a main turn, the three reads below | those facts; the turn starts as it would |
 | `tool.call` (every tool) | of the call, only whether it was refused and whether the tool held it read-only, after it ran; when it was neither, the three reads below | those facts; the call and its result pass through untouched |
 | `turn.complete` | the three reads below | those facts; the turn ends as it would |
-| `ui.render` (`AbovePrompt`) | those facts, the band's width and whether a survey is on screen | draws the row, with whatever is beneath it kept above |
+| `ui.render` (`AbovePrompt`) | those facts, the kind expanded, the band's width and whether a survey is on screen | draws the row and, outside a terminal, its card, with whatever is beneath it kept above; a press in the card changes which kind is expanded |
 
 The three reads are Claude Code's own answers, asked through its plugin API:
 
@@ -106,15 +110,17 @@ The three reads are Claude Code's own answers, asked through its plugin API:
 2. which repository holds that folder: its root, its main copy's root, its
    branch, its revision, and whether it has a remote;
 3. that repository's status: the list of uncommitted entries, of which the mod
-   keeps how many there are of each kind, and the count of commits no remote
-   branch holds.
+   keeps how many there are of each kind and the paths of the first thirty,
+   and the count of commits no remote branch holds.
 
 To answer the third, Claude Code runs `git status` in the repository. The mod
 starts no process of its own, but its read costs that one.
 
-The mod keeps one value: the folder's name, the branch, the counts and
-whether the status was unknown. It lives in the session's state, which ends
-with the session. Nothing is written to disk or to the per-plugin store.
+The mod keeps two values: the folder's name and path, the branch, the counts,
+those file paths and whether the status was unknown; and which kind the card
+has expanded. It opens none of the files. Both live in the session's state,
+which ends with the session. Nothing is written to disk or to the per-plugin
+store.
 
 ## Limits
 
@@ -134,6 +140,7 @@ with the session. Nothing is written to disk or to the per-plugin store.
 - **Each read waits on Git.** A tool call that could have changed the copy
   returns after one status read: 51 to 113 ms, most near 57, on a repository
   of five files. A large repository has not been measured.
+- **The card shows the last reading.** Pointing at the row reads nothing.
 - **Git only.** The reads would carry another system's answers if another
   plugin taught Claude Code one. None has been tried.
 - **Not staged, so unknown:** a commit pushed from inside a worktree that

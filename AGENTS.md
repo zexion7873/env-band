@@ -37,7 +37,7 @@ only by hand, at Settings, General, Social preview.
 ## What the mod asks of the engine
 
 Three reads and its own state, nothing else: `$.session.root()`,
-`$.vcs.detect()`, `$.vcs.status()`, and one `$.state` value. No network
+`$.vcs.detect()`, `$.vcs.status()`, and two `$.state` values. No network
 request, no model call, no file written, no environment variable read, and no
 `$.process` call of its own.
 
@@ -113,6 +113,24 @@ says otherwise.
 - **Give several kinds as one total before a name loses a cell.** `3 changed`
   stands only where the kinds do not fit beside the whole folder and branch. A
   lone kind stays as it is: the total would say less in about the same width.
+- **Keep the card's facts to what the three reads already answer.** The folder's
+  path and the changed files come with them. Commit titles and line counts do
+  not: each needs a Git run of the mod's own. Nor is the home folder written
+  `~`: the engine does not say where it is, and the variable is not read.
+- **Keep thirty paths of a kind in the state, not the list.** A copy may hold
+  thousands; the count carries the rest.
+- **Make the rest of a list a press, and expand one kind at a time.** The
+  desktop scrolls no part of a card, so `+N more` shows up to thirty in place and
+  `show less` puts them away; four kinds at once would outgrow the window. A
+  press reads nothing.
+- **Hold a card line to 44 cells.** The desktop's card is 360px; a line of 50
+  was seen to wrap.
+- **Cut a path in the card at its start.** Its end names the file.
+- **Draw one card, outside a terminal, and key no Box inside it.** The desktop
+  makes a card of an absolute Box with `display="none"` and a hover of
+  `display: 'flex'` under a keyed Box, and numbers those keyed Boxes by their
+  place: one inside the card that comes and goes makes a redraw reopen another
+  card.
 - **Draw nothing before the first reading.** The stored facts start null.
 - **Keep what is beneath its row.** The `AbovePrompt` hook awaits `next(e)` and
   returns it above its own line. Each mod's row is asked for alone (2.1.331),
@@ -184,8 +202,14 @@ been seen in the desktop app.
 
 In a terminal (2.1.337, tmux, this checkout with one new file and seven edits)
 the row read `1 new · 7 modified`, then `8 changed` as the window narrowed,
-then lost the folder. The test kit checks the tree a hook returns, never a
-surface's paint.
+then lost the folder.
+
+The hover card has been watched in the desktop app: the path, two counts and
+their files, a long name on one line at 44 cells, a press on `+2 more` that
+left the card open, `show less`, and the card gone once the pointer left. Not
+watched there: a kind past thirty, a conflict, a deletion, and a card taller
+than the room above the row. The test kit checks the tree a hook returns, never
+a surface's paint.
 
 ## `rows.ts` stays plain
 
