@@ -154,7 +154,8 @@ says otherwise.
   the tool did not hold read-only, and at each turn's end.
 - **Run no timer.** A status read runs Git over the whole copy; an idle
   session reads nothing. The cost: a commit or push made outside the session
-  shows only when the next turn starts.
+  shows only when the next turn starts. The test hears `$.clock.every`; a bare
+  `setInterval` has no test.
 - **Write only the newest read.** Calls made side by side each start a read,
   and an earlier one can answer last with what the copy held before.
 - **Never fail what it watches.** Every hook returns the result of `next(e)`

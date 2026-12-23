@@ -69,6 +69,7 @@ const engine = (on: On, world: World = {}) => {
   on('tool.call', (_, e) => {
     const { command } = e as unknown as { command?: string }
     if (command === 'rm -rf build') return { deny: 'no' } as never
+    if (command === 'make') return { result: { stdout: 'half' }, isError: true } as never
     return (command === 'ls' ? { result: { stdout: 'ran' }, isReadOnly: true } : { result: { stdout: 'ran' } }) as never
   })
   return seen
@@ -85,6 +86,9 @@ const rows = async ($: Engine, surface: 'terminal' | 'desktop' = 'terminal') => 
 }
 
 const text = (row: readonly Span[]) => row.map(([t]) => t).join('')
+
+// A drawn element as `find` hands back its children: `hover` sits beside the props.
+type Drawn = { type: string; props: Record<string, unknown>; hover?: unknown; children: Drawn[] }
 
 const FACTS: RowFacts = { folder: 'activity-band', branch: 'main', changes: { new: 2, modified: 1 }, unpushed: 2 }
 
@@ -136,6 +140,37 @@ test('the band keeps what is beneath its row, and adds its one line', async ($, 
     ])
     await ui.unmount()
   }
+})
+
+test('what is beneath the band is drawn above its row, in one column', async ($, on) => {
+  engine(on)
+  await start($)
+
+  for (const [surface, own] of [['terminal', 'Text'], ['desktop', 'Box']] as const) {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    const column = await ui.find({ type: 'Box' })
+    expect(column?.props).toEqual({ flexDirection: 'column' })
+    expect((column?.children as Drawn[]).map(c => c.type)).toEqual(['engine', own])
+    await ui.unmount()
+  }
+})
+
+test('the row is laid out for the width of the band it is drawn in', async ($, on) => {
+  engine(on)
+  await start($)
+
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 60 }, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text' }))?.text).toBe('env    activity-band · main · 3 changed · 2 unpushed')
+  await ui.unmount()
+})
+
+test('the band draws on no other component', async ($, on) => {
+  engine(on)
+  await start($)
+
+  const ui = await $.ui.mount({ ...BAND, component: 'PromptHint', surface: 'terminal' } as never)
+  expect(await ui.find({ type: 'Text' })).toBeUndefined()
+  await ui.unmount()
 })
 
 test('the band steps aside for a survey', async ($, on) => {
@@ -203,6 +238,98 @@ test('the row comes back after /clear, /resume and a fork, which no session.star
   expect(seen.status).toBe(3)
 })
 
+test('a call that failed, a subagent\'s call and a call of any tool are each followed by a reading', async ($, on) => {
+  const seen = engine(on)
+  await start($)
+
+  await call($, 'Bash', { command: 'make' })
+  expect(seen.status).toBe(2)
+  await call($, 'Bash', { command: 'git commit -qm second', agentId: 'a1' })
+  expect(seen.status).toBe(3)
+  await call($, 'Write', { file_path: `${ROOT}/a.ts`, content: 'a' })
+  expect(seen.status).toBe(4)
+  await call($, 'mcp__acme__deploy', {})
+  expect(seen.status).toBe(5)
+})
+
+test('a subagent\'s turn and an aborted turn are each read at their end', async ($, on) => {
+  const seen = engine(on)
+
+  await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', agentId: 'a1' })
+  expect(seen.status).toBe(1)
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: true, turnId: 't2', reason: 'aborted' })
+  expect(seen.status).toBe(2)
+})
+
+test('every session start, turn and tool call goes on as it came, and its answer comes back as it was', async ($, on) => {
+  const got: Record<string, Record<string, unknown>> = {}
+  on('session.root', () => ({ value: ROOT }))
+  on('vcs.detect', () => COPY)
+  on('vcs.status', () => CLEAN)
+  on('session.start', (_, e) => {
+    got.session = e
+    return { cwd: '/from/the/engine' }
+  })
+  on('classic.SessionStart', (_, e) => {
+    got.classic = e
+    return { additionalContext: ['from the engine'] }
+  })
+  on('turn.start', (_, e) => {
+    got.turn = e
+    return { turnId: 'from-the-engine' }
+  })
+  on('turn.complete', (_, e) => {
+    got.done = e
+    return { text: 'from the engine' }
+  })
+  on('tool.call', (_, e) => {
+    got.tool = e as unknown as Record<string, unknown>
+    return { result: { stdout: 'from the engine' } } as never
+  })
+
+  expect(await start($)).toEqual({ cwd: '/from/the/engine' })
+  expect(got.session).toEqual({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+  expect(await $.classic.SessionStart({ source: 'clear' })).toEqual({ additionalContext: ['from the engine'] })
+  expect(got.classic?.source).toBe('clear')
+  expect(await $.turn.start({ text: 'fix the bug', turnId: 't1' })).toEqual({ turnId: 'from-the-engine' })
+  expect(got.turn).toEqual({ text: 'fix the bug', turnId: 't1' })
+  expect(await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })).toEqual({
+    text: 'from the engine',
+  })
+  expect(got.done).toEqual({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
+  expect(await call($, 'Bash', { command: 'git push' })).toEqual({ result: { stdout: 'from the engine' } })
+  // The engine stamps each call with an id of its own.
+  const { tool_use_id, ...sent } = got.tool ?? {}
+  expect(sent).toEqual({ tool: 'Bash', command: 'git push' })
+})
+
+test('the mod writes no file and no store, reads no file or variable, runs no process, and calls no model, host or timer', async ($, on) => {
+  engine(on, { status: edits(7) })
+  const asked: string[] = []
+  const note = (event: string) => () => {
+    asked.push(event)
+    return { value: undefined } as never
+  }
+  on('fs.read', note('fs.read'))
+  on('fs.write', note('fs.write'))
+  on('store.set', note('store.set'))
+  on('env.get', note('env.get'))
+  on('process.run', note('process.run'))
+  on('model.complete', note('model.complete'))
+  on('http.fetch', note('http.fetch'))
+  on('clock.every', note('clock.every'))
+
+  await start($)
+  await call($, 'Bash', { command: 'git commit -qm second' })
+  await $.turn.start({ text: 'fix the bug', turnId: 't1' })
+  await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'rest:modified' })
+  await ui.unmount()
+
+  expect(asked).toEqual([])
+})
+
 test('a read that fails leaves the call it watched as it was, and the row as it stood', async ($, on) => {
   const world: World = {}
   engine(on, world)
@@ -256,6 +383,14 @@ test('a linked worktree is named after the main copy, on its own branch', () => 
     unpushed: 0,
   })
   expect(toFacts(copy.root, { ...copy, mainRoot: null }, CLEAN).folder).toBe('try-1')
+})
+
+test('a session started in a folder inside the repository keeps the project\'s name, and the card gives the copy\'s folder', () => {
+  for (const copy of [COPY, { ...COPY, mainRoot: null }]) {
+    const facts = toFacts(`${ROOT}/src`, copy, CLEAN)
+
+    expect([facts.folder, facts.path]).toEqual(['activity-band', '/work/activity-band'])
+  }
 })
 
 test('a detached HEAD is named by its short revision', () => {
@@ -321,10 +456,12 @@ test('the folder is the last part of the path, whatever separates the parts', ()
   expect(toFacts('/work/notes/', null, null)).toEqual({ folder: 'notes', path: '/work/notes/' })
   expect(toFacts('C:\\work\\notes', null, null).folder).toBe('notes')
   expect(toFacts('/', null, null).folder).toBe('/')
+  expect(toFacts('/work/old\nnotes', null, null).folder).toBe('old notes')
 })
 
 test('a branch another system answers over several lines is drawn on one', () => {
   expect(toFacts(ROOT, { ...COPY, vcs: 'acme', branch: 'change 1234\n  on trunk' }, CLEAN).branch).toBe('change 1234 on trunk')
+  expect(toFacts(ROOT, { ...COPY, vcs: 'acme', branch: 'on trunk\n' }, CLEAN).branch).toBe('on trunk')
 })
 
 test('the label is seven cells, dim, in the mono face, and what parts two facts is dim', () => {
@@ -369,6 +506,38 @@ test('a wide-character folder or branch is cut by cells, not by characters', () 
   expect(text(envRow({ folder: '資料夾名稱很長' }, 14))).toBe('env    資料夾…')
 })
 
+test('Hangul, kana, compatibility and fullwidth forms and emoji take two cells, and a narrow letter one', () => {
+  for (const wide of ['\u1100', '한', 'ア', '\uf900', '\ufe30', 'Ａ', '\uffe5', '🌿']) expect([wide, cells(wide)]).toEqual([wide, 2])
+  for (const narrow of ['é', '…', '■', '𝐀']) expect([narrow, cells(narrow)]).toEqual([narrow, 1])
+  expect(text(envRow({ folder: '🌿🌿🌿' }, 11))).toBe('env    🌿…')
+})
+
+test('a name cut after a space ends on the word before it', () => {
+  expect(text(envRow({ folder: 'my side project' }, 16))).toBe('env    my side…')
+})
+
+test('a short folder that fits whole is kept beside the branch', () => {
+  const facts: RowFacts = { folder: 'app', branch: 'main' }
+
+  expect(text(envRow(facts, 17))).toBe('env    app · main')
+  expect(text(envRow(facts, 16))).toBe('env    main')
+})
+
+test('with no branch a long folder is cut before a count is', () => {
+  expect(text(envRow({ folder: 'activity-band', changes: { new: 2 } }, 25))).toBe('env    activity-… · 2 new')
+})
+
+test('the row weighs wide names in cells when it chooses between the kinds and their total', () => {
+  const facts: RowFacts = { folder: '資料夾', branch: 'main', changes: { new: 1, modified: 1 } }
+
+  expect(text(envRow(facts, 41))).toBe('env    資料夾 · main · 1 new · 1 modified')
+  expect(text(envRow(facts, 40))).toBe('env    資料夾 · main · 2 changed')
+})
+
+test('a row too narrow for its label is cut there, in the label\'s style, and nothing follows', () => {
+  expect(envRow(FACTS, 6)).toEqual([['env…', { dimColor: true, mono: true }]])
+})
+
 test('no row is wider than the width it was given', () => {
   const widths = Array.from({ length: 120 }, (_, i) => i + 1)
   const over = (facts: RowFacts) => widths.filter(cols => cells(text(envRow(facts, cols))) > cols)
@@ -403,6 +572,47 @@ test('the desktop row reveals a card with the path and the changed files; the te
   const terminal = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await terminal.find({ type: 'Text', text: /notes\.md/ })).toBeUndefined()
   await terminal.unmount()
+})
+
+test('every surface but the terminal keeps the card hidden until the row is hovered', async ($, on) => {
+  engine(on)
+  await start($)
+
+  for (const surface of ['desktop', 'vscode', 'mobile'] as const) {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    const reveal = ((await ui.find({ key: 'env' }))?.children as Drawn[] | undefined)?.[1]
+    expect([reveal?.props.position, reveal?.props.display, reveal?.hover]).toEqual(['absolute', 'none', { display: 'flex' }])
+    await ui.unmount()
+  }
+})
+
+test('the card stacks its counts, and sets each file in under its own', async ($, on) => {
+  engine(on)
+  await start($)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const reveal = ((await ui.find({ key: 'env' }))?.children as Drawn[])[1]
+  const group = reveal?.children[1]
+  const files = group?.children[1]
+  expect(reveal?.props.flexDirection).toBe('column')
+  expect(group?.props.flexDirection).toBe('column')
+  expect([files?.props.flexDirection, files?.props.paddingLeft]).toEqual(['column', 2])
+  await ui.unmount()
+})
+
+test('the row and the card are drawn in their styles', async ($, on) => {
+  engine(on, { status: { changes: [{ path: 'src/rows.ts', state: 'modified' }], unpublished: 0 } })
+  await start($)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const styled = async (text: RegExp) => (await ui.findAll({ type: 'Text', text })).map(t => t.props)
+  expect(await styled(/^env {4}$/)).toEqual([{ dimColor: true, mono: true }])
+  expect(await styled(/^1 modified$/)).toEqual([{ tabular: true }, { tabular: true }])
+  expect(await styled(/^\/work\/$/)).toEqual([{ dimColor: true }])
+  expect((await styled(/^activity-band$/)).map(p => p.weight)).toEqual([undefined, 'semibold'])
+  expect(await styled(/^■ $/)).toEqual([{ color: 'warning' }])
+  expect(await styled(/^src\/$/)).toEqual([{ dimColor: true }])
+  await ui.unmount()
 })
 
 test('the card gives the folder the session works in, a linked worktree its own, and no more where there is nothing to list', () => {
@@ -467,6 +677,19 @@ test('a long path in the card loses its start, not the file it names, and is cou
   expect(cells(at(`${'資料夾/'.repeat(20)}說明.md`))).toBeLessThanOrEqual(44)
   expect(at(`${'資料夾/'.repeat(20)}說明.md`).endsWith('資料夾/說明.md')).toBe(true)
   expect(at('odd\nname.ts')).toBe('  odd name.ts')
+})
+
+test('the folder path at the head of the card is held to 44 cells, cut at its start', () => {
+  const [head] = card(toFacts(`/work/${'deep/'.repeat(10)}activity-band`, null, null))
+
+  expect(head).toBe(`…${'deep/'.repeat(6)}activity-band`)
+})
+
+test('the card dims the folders of a path parted by backslashes too', () => {
+  expect(envCard(toFacts('C:\\work\\notes', null, null), null).path).toEqual([
+    ['C:\\work\\', { dimColor: true }],
+    ['notes', { weight: 'semibold' }],
+  ])
 })
 
 test('an expanded kind lists up to thirty files, says how many are still left, and offers the way back', () => {
