@@ -832,3 +832,9 @@ test('an emoji selector is counted as a cell of its own, after a narrow sign as 
   for (const picked of ['❤\ufe0f', '⚙\ufe0f', '⚠\ufe0f']) expect([picked, cells(picked)]).toEqual([picked, 2])
   expect(cells('🛠\ufe0f')).toBe(3)
 })
+
+test('a folder named with a character the engine keeps for images still has its row', async ($, on) => {
+  engine(on, { root: '/work/r-\u{10eeee}a\u2800\u0305b', copy: null })
+  await start($)
+  expect(await rows($)).toEqual([['truncate-end', 'env    r-?a?\u0305b']])
+})

@@ -71,11 +71,11 @@ const fit = (row: Span[], cols: number): Span[] => {
 }
 
 // A line break or tab becomes one space (another system's `vcs.detect` may answer a branch over several lines); other spaces are the name's.
-// Any other control character is drawn as `?`: the engine refuses a tree that holds one, and the whole row goes.
+// Any other control character, and the two marks the engine keeps for images, are drawn as `?`: it refuses a tree that holds one, and the whole row goes.
 const oneLine = (s: string) =>
   s
     .replace(/\s*[\n\r\t\v\f\u2028\u2029]\s*/g, ' ')
-    .replace(/\p{Cc}/gu, '?')
+    .replace(/\p{Cc}|\u{10eeee}|\u2800(?=\p{M})/gu, '?')
     .trim()
 
 // A backslash parts folders on Windows, whose paths start with no slash; anywhere else it is part of a name.

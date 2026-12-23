@@ -177,8 +177,9 @@ says otherwise.
   one over several.
 - **Draw a name as it is.** The spaces inside a folder, a branch or a file's
   name stay as they are; only a line break or a tab becomes a space. Any other
-  control character is drawn as `?`: the engine refuses a tree whose text
-  holds one, and the whole row would go. A backslash parts folders only where
+  control character is drawn as `?`, and so are the two marks the engine keeps
+  for images (U+10EEEE, and U+2800 before a combining mark): it refuses a tree
+  whose text holds one, and the whole row would go. A backslash parts folders only where
   the copy's path starts with no slash, which is Windows; in a macOS or Linux
   name it is a letter like any other.
 - **Give the label seven cells, dim, in the mono face.** The same width as the
