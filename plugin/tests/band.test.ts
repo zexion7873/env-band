@@ -116,6 +116,24 @@ test('outside a repository the row is the folder alone, and no status is asked f
   expect(seen.status).toBe(0)
 })
 
+test('a control character in a name is drawn as a question mark, on the row and in the card', async ($, on) => {
+  const status: VcsStatusResult = { changes: [{ path: 'docs/be\x07ll.txt', state: 'untracked' }], unpublished: 0 }
+  engine(on, { copy: { ...COPY, branch: 'del\x7f\x9b' }, status })
+  await start($)
+  for (const surface of ['terminal', 'desktop'] as const) {
+    expect(await rows($, surface)).toEqual([['truncate-end', 'env    activity-band · del?? · 1 new']])
+  }
+  const facts = toFacts(ROOT, COPY, status)
+  expect(text(envCard(facts, null).groups[0]!.files[0]!)).toBe('docs/be?ll.txt')
+})
+
+test('a folder whose name holds an escape character still has its row', async ($, on) => {
+  engine(on, { root: '/work/r-esc\x1b[31mred', copy: null })
+  await start($)
+  expect(await rows($)).toEqual([['truncate-end', 'env    r-esc?[31mred']])
+  expect(text(envCard(toFacts('/work/r-esc\x1b[31mred', null, null), null).path)).toBe('/work/r-esc?[31mred')
+})
+
 test('the band draws nothing before its first reading', async ($, on) => {
   engine(on)
 

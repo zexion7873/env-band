@@ -175,6 +175,10 @@ says otherwise.
   cut. The window already names the project.
 - **Draw a branch on one line.** Another system's `vcs.detect` hook may answer
   one over several.
+- **Draw a name as it is.** The spaces inside a folder, a branch or a file's
+  name stay as they are; only a line break or a tab becomes a space. Any other
+  control character is drawn as `?`: the engine refuses a tree whose text
+  holds one, and the whole row would go.
 - **Give the label seven cells, dim, in the mono face.** The same width as the
   `plan`, `agents` and `tasks` labels of activity-band, so the rows of both
   mods start in one column under the app's proportional face.

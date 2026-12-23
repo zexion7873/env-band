@@ -58,7 +58,8 @@ Worth knowing before you decide whether something is in scope.
 
 ### Out of scope
 
-- A misleading folder or branch name. The mod shows the name as it is.
+- A misleading folder or branch name. The mod shows the name as it is, with a
+  line break or tab as a space and any other control character as `?`.
 - The row going quiet or wrong because Claude Code changed the reads the mod
   depends on, which its types mark experimental. That is a compatibility bug:
   open a normal issue.

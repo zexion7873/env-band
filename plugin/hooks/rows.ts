@@ -67,9 +67,13 @@ const fit = (row: Span[], cols: number): Span[] => {
   return out
 }
 
-// Another system's `vcs.detect` hook may answer a branch over several lines; the row is one.
-// Only a line break or a tab, with the blanks around it, becomes a space: the spaces inside a name are the name.
-const oneLine = (s: string) => s.replace(/\s*[\n\r\t\v\f\u2028\u2029]\s*/g, ' ').trim()
+// A line break or tab becomes one space (another system's `vcs.detect` may answer a branch over several lines); other spaces are the name's.
+// Any other control character is drawn as `?`: the engine refuses a tree that holds one, and the whole row goes.
+const oneLine = (s: string) =>
+  s
+    .replace(/\s*[\n\r\t\v\f\u2028\u2029]\s*/g, ' ')
+    .replace(/\p{Cc}/gu, '?')
+    .trim()
 
 const parts = (path: string) => path.split(/[\\/]+/).filter(part => part !== '')
 const base = (path: string) => oneLine(parts(path).pop() ?? path)
