@@ -385,6 +385,15 @@ test('a linked worktree is named after the main copy, on its own branch', () => 
   expect(toFacts(copy.root, { ...copy, mainRoot: null }, CLEAN).folder).toBe('try-1')
 })
 
+test('a worktree of a bare repository kept in a dot-folder is named after the project around it', () => {
+  // `git clone --bare … proj/.bare` then `git worktree add ../wt`: Git's common folder is proj/.bare.
+  const bare = { ...COPY, root: '/work/proj/wt', mainRoot: '/work/proj/.bare' }
+  expect(toFacts(bare.root, bare, CLEAN).folder).toBe('proj')
+  expect(toFacts(bare.root, { ...bare, mainRoot: '/work/proj/.git' }, CLEAN).folder).toBe('proj')
+  // Any other dot-folder is a project's own name.
+  expect(toFacts('/home/me/.dotfiles', { ...COPY, root: '/home/me/.dotfiles', mainRoot: '/home/me/.dotfiles' }, CLEAN).folder).toBe('.dotfiles')
+})
+
 test('a session started in a folder inside the repository keeps the project\'s name, and the card gives the copy\'s folder', () => {
   for (const copy of [COPY, { ...COPY, mainRoot: null }]) {
     const facts = toFacts(`${ROOT}/src`, copy, CLEAN)

@@ -74,7 +74,8 @@ most near 57, on a repository of five files.
 - `detect().remote` is null with no remote, and so is `defaultBranch`.
 - A detached `HEAD` answers `branch: null` and keeps its `revision`.
 - In a linked worktree `root` is the worktree's folder and `mainRoot` the main
-  copy's. `$.session.repo().root` is the main copy's either way.
+  copy's. `$.session.repo().root` is the main copy's either way. For a worktree
+  of a bare repository `mainRoot` is the bare folder itself (`proj/.bare`).
 - `EnterWorktree` moves `$.session.root()` at once: a `tool.call` hook reads
   the worktree's folder there after `next(e)`, while `$.session.cwd()` still
   names the old folder until the next call.
@@ -97,7 +98,9 @@ says otherwise.
   session's own repository.
 - **Name the project, not the worktree.** The folder is the last part of
   `mainRoot`, so a session in a linked worktree keeps the project's name and
-  is told apart by its branch.
+  is told apart by its branch. A `mainRoot` that ends in `.bare` or `.git` is
+  a bare repository inside the project's folder, and that folder is the name:
+  without this every project laid out that way reads `.bare`.
 - **Show the folder alone outside a repository,** and ask for no status there.
 - **Show no count on a clean copy.** `0 modified` is noise on a row that is
   always there.

@@ -71,7 +71,7 @@ env    payments-api · fix/retry-timeout · 1 new · 2 modified · 2 unpushed
 
 |   | Part | Meaning |
 |:-:|------|---------|
-| 📁 | **The folder** | The project's name: the last part of the repository's main folder. A session in a linked worktree keeps the project's name and is told apart by its branch. Outside a repository the row is the session folder's name alone, as `env    notes`. |
+| 📁 | **The folder** | The project's name: the last part of the repository's main folder. A session in a linked worktree keeps the project's name and is told apart by its branch. Where the main folder is a bare repository kept as `.bare` or `.git`, the name is the folder around it. Outside a repository the row is the session folder's name alone, as `env    notes`. |
 | 🌿 | **The branch** | The one checked out. With none checked out the row says `detached 61d0d63`, the revision's first seven characters. |
 | 📝 | **`1 new · 2 modified`** | What is uncommitted, by kind: `conflicted`, `new`, `modified` and `deleted`, each shown only when there is one. A new file counts whether or not it is staged. |
 | 📤 | **`2 unpushed`** | The commits on `HEAD` that no branch of the remote holds. A repository with no remote shows no such count. |

@@ -70,12 +70,18 @@ const fit = (row: Span[], cols: number): Span[] => {
 // Another system's `vcs.detect` hook may answer a branch over several lines; the row is one.
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 
-const base = (path: string) => oneLine(path.split(/[\\/]+/).filter(part => part !== '').pop() ?? path)
+const parts = (path: string) => path.split(/[\\/]+/).filter(part => part !== '')
+const base = (path: string) => oneLine(parts(path).pop() ?? path)
+// A bare repository kept as `.bare` or `.git` inside the project's folder names nothing: the folder around it does.
+const project = (path: string) => {
+  const [holder, last] = parts(path).slice(-2)
+  return last === '.bare' || last === '.git' ? oneLine(holder!) : base(path)
+}
 
 export const toFacts = (root: string, copy: VcsWorkingCopy | null, status: VcsStatusResult | null): EnvFacts => {
   if (copy === null || status === null) return { folder: base(root), path: root }
   // A linked worktree's own folder is named after the worktree; the main copy's is the project.
-  const facts: EnvFacts = { folder: base(copy.mainRoot ?? copy.root), path: copy.root }
+  const facts: EnvFacts = { folder: project(copy.mainRoot ?? copy.root), path: copy.root }
   if (copy.branch !== null) facts.branch = oneLine(copy.branch)
   else if (copy.revision !== null) facts.branch = `detached ${copy.revision.slice(0, 7)}`
   if (status.unknown !== undefined) return { ...facts, isStatusUnknown: true }
