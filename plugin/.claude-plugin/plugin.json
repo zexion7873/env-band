@@ -1,6 +1,6 @@
 {
   "name": "env-band",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Band above the prompt: the project folder, its Git branch and its uncommitted and unpushed changes. Reads no environment variables",
   "types": "./types/index.d.ts",
   "author": {
