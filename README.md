@@ -206,9 +206,11 @@ store.
   answers no branch and no revision for one (`修正/資料`, `fix/é`), so the row
   is the folder and the counts alone. Seen on 2.1.337 as well.
 - **Width is counted in terminal cells.** A CJK character or a wide emoji
-  counts as two, by Unicode's East Asian Width; a sign that is wide only with
-  an emoji selector after it (`❤️`) counts as one. Under a proportional font
-  the count is an estimate.
+  counts as two, by Unicode's East Asian Width. The emoji selector is counted
+  as a cell of its own: a sign that is wide only with one after it (`❤️`)
+  counts as two, and an emoji that is wide without it (`🛠️`) as three, a cell
+  more than it takes, so the row is cut a cell early. Under a proportional
+  font the count is an estimate.
 - **Watched by eye on macOS only.** The row has been watched in the desktop app
   and in a terminal, the card in the desktop app. A list past thirty files, and
   a card taller than the room above the row, have not been.

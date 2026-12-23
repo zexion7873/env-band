@@ -827,3 +827,8 @@ test('a press on the rest of a list shows it in the card, and a second press put
   expect(seen.status).toBe(1)
   await ui.unmount()
 })
+
+test('an emoji selector is counted as a cell of its own, after a narrow sign as after a wide one', () => {
+  for (const picked of ['❤\ufe0f', '⚙\ufe0f', '⚠\ufe0f']) expect([picked, cells(picked)]).toEqual([picked, 2])
+  expect(cells('🛠\ufe0f')).toBe(3)
+})
