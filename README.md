@@ -209,7 +209,10 @@ store.
   counts as two, by Unicode's East Asian Width. The emoji selector is counted
   as a cell of its own: a sign that is wide only with one after it (`❤️`)
   counts as two, and an emoji that is wide without it (`🛠️`) as three, a cell
-  more than it takes, so the row is cut a cell early. Under a proportional
+  more than it takes, so the row is cut a cell early. So is every other mark
+  that joins the sign before it: an accent written as its own code point
+  (`e` + U+0301 counts two), a skin tone (`👍🏽` counts four), a joiner. A name
+  written with those is counted wider than it is drawn. Under a proportional
   font the count is an estimate.
 - **Watched by eye on macOS only.** The row has been watched in the desktop app
   and in a terminal, the card in the desktop app. A list past thirty files, and
