@@ -321,6 +321,56 @@ test('every session start, turn and tool call goes on as it came, and its answer
   expect(sent).toEqual({ tool: 'Bash', command: 'git push' })
 })
 
+test('the total counts every kind, a conflict too', () => {
+  const facts = { folder: 'activity-band', branch: 'main', changes: { conflicted: 1, new: 1, modified: 1 } }
+  expect(text(envRow(facts, 40))).toBe('env    activity-band · main · 3 changed')
+})
+
+test('thirty files are kept for each kind, not for all of them together', () => {
+  const changes = [
+    ...Array.from({ length: 31 }, (_, i) => ({ path: `new/${i + 1}.ts`, state: 'untracked' as const })),
+    { path: 'src/edited.ts', state: 'modified' as const },
+  ]
+  const { files } = toFacts(ROOT, COPY, { changes, unpublished: 0 })
+  expect(files?.new).toHaveLength(30)
+  expect(files?.modified).toEqual(['src/edited.ts'])
+})
+
+test("a read-only call, a refused call and a subagent's turn come back as the engine answered them", async ($, on) => {
+  on('session.root', () => ({ value: ROOT }))
+  on('vcs.detect', () => COPY)
+  on('vcs.status', () => CLEAN)
+  on('turn.start', () => ({ turnId: 'from-the-engine' }))
+  const answers: Record<string, Record<string, unknown>> = {
+    Read: { result: { content: 'from the engine' }, isReadOnly: true },
+    Bash: { deny: 'not in this folder' },
+  }
+  on('tool.call', (_, e) => answers[(e as unknown as { tool: string }).tool] as never)
+
+  // The engine keeps `isReadOnly` to the hooks: the caller gets the answer alone.
+  expect(await call($, 'Read', { file_path: 'a.ts' })).toEqual({ result: { content: 'from the engine' } })
+  expect(await call($, 'Bash', { command: 'git push' })).toEqual({ deny: 'not in this folder' })
+  expect(await $.turn.start({ text: 'look around', turnId: 't2', agentId: 'sub' })).toEqual({ turnId: 'from-the-engine' })
+})
+
+test('the mod sets no one-off timer and lists no folder', async ($, on) => {
+  engine(on, { status: edits(7) })
+  const asked: string[] = []
+  const note = (event: string) => () => {
+    asked.push(event)
+    return { value: undefined } as never
+  }
+  on('clock.after', note('clock.after'))
+  on('fs.list', note('fs.list'))
+
+  await start($)
+  await call($, 'Bash', { command: 'git commit -qm second' })
+  await $.turn.start({ text: 'fix the bug', turnId: 't1' })
+  await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
+
+  expect(asked).toEqual([])
+})
+
 test('the mod writes no file and no store, reads no file or variable, runs no process, and calls no model, host or timer', async ($, on) => {
   engine(on, { status: edits(7) })
   const asked: string[] = []
