@@ -68,7 +68,8 @@ const fit = (row: Span[], cols: number): Span[] => {
 }
 
 // Another system's `vcs.detect` hook may answer a branch over several lines; the row is one.
-const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
+// Only a line break or a tab, with the blanks around it, becomes a space: the spaces inside a name are the name.
+const oneLine = (s: string) => s.replace(/\s*[\n\r\t\v\f\u2028\u2029]\s*/g, ' ').trim()
 
 const parts = (path: string) => path.split(/[\\/]+/).filter(part => part !== '')
 const base = (path: string) => oneLine(parts(path).pop() ?? path)

@@ -468,6 +468,13 @@ test('the folder is the last part of the path, whatever separates the parts', ()
   expect(toFacts('/work/old\nnotes', null, null).folder).toBe('old notes')
 })
 
+test('the spaces inside a name are drawn as they are', () => {
+  expect(toFacts('/work/plain  spaced', null, null).folder).toBe('plain  spaced')
+  expect(toFacts(ROOT, { ...COPY, branch: 'two  spaces' }, CLEAN).branch).toBe('two  spaces')
+  const facts = toFacts(ROOT, COPY, { changes: [{ path: 'docs/a  b.txt', state: 'untracked' }], unpublished: 0 })
+  expect(envCard(facts, null).groups[0]?.files).toEqual([[['docs/', { dimColor: true }], ['a  b.txt', undefined]]])
+})
+
 test('a branch another system answers over several lines is drawn on one', () => {
   expect(toFacts(ROOT, { ...COPY, vcs: 'acme', branch: 'change 1234\n  on trunk' }, CLEAN).branch).toBe('change 1234 on trunk')
   expect(toFacts(ROOT, { ...COPY, vcs: 'acme', branch: 'on trunk\n' }, CLEAN).branch).toBe('on trunk')
