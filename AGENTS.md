@@ -178,7 +178,9 @@ says otherwise.
 - **Draw a name as it is.** The spaces inside a folder, a branch or a file's
   name stay as they are; only a line break or a tab becomes a space. Any other
   control character is drawn as `?`: the engine refuses a tree whose text
-  holds one, and the whole row would go.
+  holds one, and the whole row would go. A backslash parts folders only where
+  the copy's path starts with no slash, which is Windows; in a macOS or Linux
+  name it is a letter like any other.
 - **Give the label seven cells, dim, in the mono face.** The same width as the
   `plan`, `agents` and `tasks` labels of activity-band, so the rows of both
   mods start in one column under the app's proportional face.

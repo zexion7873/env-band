@@ -75,7 +75,9 @@ const oneLine = (s: string) =>
     .replace(/\p{Cc}/gu, '?')
     .trim()
 
-const parts = (path: string) => path.split(/[\\/]+/).filter(part => part !== '')
+// A backslash parts folders on Windows, whose paths start with no slash; anywhere else it is part of a name.
+const isPosix = (path: string) => path.startsWith('/')
+const parts = (path: string) => path.split(isPosix(path) ? /\/+/ : /[\\/]+/).filter(part => part !== '')
 const base = (path: string) => oneLine(parts(path).pop() ?? path)
 // A bare repository kept as `.bare` or `.git` inside the project's folder names nothing: the folder around it does.
 const project = (path: string) => {
@@ -143,10 +145,10 @@ const SWATCH: Record<ChangeKind, TextProps['color']> = {
 }
 
 // The name at full strength, the folders before it dim: a list is read by its names.
-const pathSpans = (path: string, max: number, style?: TextProps): Span[] => {
+const pathSpans = (path: string, max: number, posix: boolean, style?: TextProps): Span[] => {
   const cut = clipStart(oneLine(path), max)
   // An untracked folder's path ends in a separator.
-  const name = cut.search(/[^\\/]+[\\/]*$/)
+  const name = cut.search(posix ? /[^/]+\/*$/ : /[^\\/]+[\\/]*$/)
   return name > 0 ? [[cut.slice(0, name), DIM], [cut.slice(name), style]] : [[cut, style]]
 }
 
@@ -157,7 +159,7 @@ export const envCard = (
   { path, changes = {}, files = {} }: EnvFacts,
   expanded: ChangeKind | null,
 ): { path: Span[]; groups: CardGroup[] } => ({
-  path: pathSpans(path, CARD_COLS, { weight: 'semibold' }),
+  path: pathSpans(path, CARD_COLS, isPosix(path), { weight: 'semibold' }),
   groups: KINDS.flatMap((kind): CardGroup[] => {
     const count = changes[kind] ?? 0
     if (count === 0) return []
@@ -169,7 +171,7 @@ export const envCard = (
     const group: CardGroup = {
       kind,
       head: [['■ ', { color: SWATCH[kind] }], ...tally(count, kind)],
-      files: shown.map(file => pathSpans(file, CARD_COLS - CARD_INDENT)),
+      files: shown.map(file => pathSpans(file, CARD_COLS - CARD_INDENT, isPosix(path))),
     }
     if (isExpanded && left > 0) group.files.push([[`and ${left} more`, DIM]])
     if (isLong) group.rest = { label: isExpanded ? 'show less' : `+${left} more`, expands: isExpanded ? null : kind }

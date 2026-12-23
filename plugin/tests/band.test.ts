@@ -493,6 +493,18 @@ test('the spaces inside a name are drawn as they are', () => {
   expect(envCard(facts, null).groups[0]?.files).toEqual([[['docs/', { dimColor: true }], ['a  b.txt', undefined]]])
 })
 
+test('a backslash is part of a name where paths start with a slash, and parts folders where they do not', () => {
+  const posix = toFacts('/work/r-back\\slash', null, null)
+  expect(posix.folder).toBe('r-back\\slash')
+  expect(envCard(posix, null).path).toEqual([
+    ['/work/', { dimColor: true }],
+    ['r-back\\slash', { weight: 'semibold' }],
+  ])
+  const files = (path: string, file: string) => envCard({ folder: 'x', path, changes: { new: 1 }, files: { new: [file] } }, null).groups[0]?.files
+  expect(files('/work/notes', 'docs/a\\b.txt')).toEqual([[['docs/', { dimColor: true }], ['a\\b.txt', undefined]]])
+  expect(files('C:\\work\\notes', 'docs\\a.txt')).toEqual([[['docs\\', { dimColor: true }], ['a.txt', undefined]]])
+})
+
 test('a branch another system answers over several lines is drawn on one', () => {
   expect(toFacts(ROOT, { ...COPY, vcs: 'acme', branch: 'change 1234\n  on trunk' }, CLEAN).branch).toBe('change 1234 on trunk')
   expect(toFacts(ROOT, { ...COPY, vcs: 'acme', branch: 'on trunk\n' }, CLEAN).branch).toBe('on trunk')
