@@ -93,7 +93,7 @@ export const toFacts = (root: string, copy: VcsWorkingCopy | null, status: VcsSt
   // A linked worktree's own folder is named after the worktree; the main copy's is the project.
   const facts: EnvFacts = { folder: project(copy.mainRoot ?? copy.root), path: copy.root }
   if (copy.branch !== null) facts.branch = oneLine(copy.branch)
-  else if (copy.revision !== null) facts.branch = `detached ${copy.revision.slice(0, 7)}`
+  else if (copy.revision !== null) facts.branch = `detached ${oneLine(copy.revision).slice(0, 7)}`
   if (status.unknown !== undefined) return { ...facts, isStatusUnknown: true }
   facts.changes = {}
   facts.files = {}

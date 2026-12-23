@@ -838,3 +838,8 @@ test('a folder named with a character the engine keeps for images still has its 
   await start($)
   expect(await rows($)).toEqual([['truncate-end', 'env    r-?a?\u0305b']])
 })
+
+test('a revision another source answers with an image mark in it is drawn with the mark replaced', () => {
+  expect(toFacts(ROOT, { ...COPY, branch: null, revision: 'a\u{10eeee}bcdef0123' }, CLEAN).branch).toBe('detached a?bcdef')
+  expect(toFacts(ROOT, { ...COPY, branch: null, revision: 'ab\x1bcdef0123' }, CLEAN).branch).toBe('detached ab?cdef')
+})
