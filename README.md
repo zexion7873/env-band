@@ -202,6 +202,9 @@ store.
   Claude Code made.
 - **The reads are experimental.** Claude Code marks them so in its types, and
   they were measured on 2.1.331, a merge in conflict on 2.1.337.
+- **A branch whose name is not plain ASCII is not shown.** Claude Code 2.1.353
+  answers no branch and no revision for one (`修正/資料`, `fix/é`), so the row
+  is the folder and the counts alone. Seen on 2.1.337 as well.
 - **Width is counted in terminal cells.** A CJK character or a wide emoji
   counts as two, by Unicode's East Asian Width; a sign that is wide only with
   an emoji selector after it (`❤️`) counts as one. Under a proportional font
