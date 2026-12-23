@@ -30,7 +30,10 @@ const KIND: Record<VcsChange['state'], ChangeKind> = {
 const KINDS: readonly ChangeKind[] = ['conflicted', 'new', 'modified', 'deleted']
 
 const WIDE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹯＀-｠￠-￦\u{1f300}-\u{1faff}]/u
-const width = (ch: string) => (WIDE.test(ch) ? 2 : 1)
+// The rest of what Unicode's East Asian Width calls wide: the wide signs among the narrow ones, and the planes past the first.
+const WIDE_SIGNS =
+  /[\u231a\u231b\u2329\u232a\u23e9-\u23ec\u23f0\u23f3\u25fd\u25fe\u2614\u2615\u2648-\u2653\u267f\u2693\u26a1\u26aa\u26ab\u26bd\u26be\u26c4\u26c5\u26ce\u26d4\u26ea\u26f2\u26f3\u26f5\u26fa\u26fd\u2705\u270a\u270b\u2728\u274c\u274e\u2753-\u2755\u2757\u2795-\u2797\u27b0\u27bf\u2b1b\u2b1c\u2b50\u2b55\ua960-\ua97c\ufe10-\ufe19\u{16fe0}-\u{18d08}\u{1b000}-\u{1b2fb}\u{1f004}\u{1f0cf}\u{1f18e}\u{1f191}-\u{1f19a}\u{1f200}-\u{1f265}\u{20000}-\u{3fffd}]/u
+const width = (ch: string) => (WIDE.test(ch) || WIDE_SIGNS.test(ch) ? 2 : 1)
 export const cells = (s: string) => [...s].reduce((n, ch) => n + width(ch), 0)
 
 // Cuts to `max` cells with the ellipsis counted: a CJK character takes two, so cutting by length overflows the row.

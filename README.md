@@ -202,8 +202,10 @@ store.
   Claude Code made.
 - **The reads are experimental.** Claude Code marks them so in its types, and
   they were measured on 2.1.331, a merge in conflict on 2.1.337.
-- **Width is counted in terminal cells.** A CJK character counts as two. Under
-  a proportional font the count is an estimate.
+- **Width is counted in terminal cells.** A CJK character or a wide emoji
+  counts as two, by Unicode's East Asian Width; a sign that is wide only with
+  an emoji selector after it (`❤️`) counts as one. Under a proportional font
+  the count is an estimate.
 - **Watched by eye on macOS only.** The row has been watched in the desktop app
   and in a terminal, the card in the desktop app. A list past thirty files, and
   a card taller than the room above the row, have not been.

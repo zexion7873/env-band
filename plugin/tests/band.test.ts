@@ -505,6 +505,13 @@ test('a backslash is part of a name where paths start with a slash, and parts fo
   expect(files('C:\\work\\notes', 'docs\\a.txt')).toEqual([[['docs\\', { dimColor: true }], ['a.txt', undefined]]])
 })
 
+test('the wide signs of the first plane and the letters beyond it take two cells', () => {
+  for (const wide of ['𠮷', '✅', '⭐', '⚡', '⌚', '\ufe10', '\ua960', '\u{17000}', '\u{1b000}', '🈶', '🀄']) expect([wide, cells(wide)]).toEqual([wide, 2])
+  for (const narrow of ['☀', '✓', '→', '❤']) expect([narrow, cells(narrow)]).toEqual([narrow, 1])
+  // Seven cells of label leave thirteen: six letters of two cells and the ellipsis.
+  expect(text(envRow({ folder: '𠮷'.repeat(20) }, 20))).toBe('env    𠮷𠮷𠮷𠮷𠮷𠮷…')
+})
+
 test('a branch another system answers over several lines is drawn on one', () => {
   expect(toFacts(ROOT, { ...COPY, vcs: 'acme', branch: 'change 1234\n  on trunk' }, CLEAN).branch).toBe('change 1234 on trunk')
   expect(toFacts(ROOT, { ...COPY, vcs: 'acme', branch: 'on trunk\n' }, CLEAN).branch).toBe('on trunk')
