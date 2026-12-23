@@ -71,7 +71,7 @@ env    payments-api · fix/retry-timeout · 1 new · 2 modified · 2 unpushed
 
 |   | Part | Meaning |
 |:-:|------|---------|
-| 📁 | **The folder** | The project's name: the last part of the repository's main folder. A session in a linked worktree keeps the project's name and is told apart by its branch. Outside a repository the row is the session folder's name alone, as `env    notes`. |
+| 📁 | **The folder** | The project's name: the last part of the repository's main folder. A session in a linked worktree keeps the project's name and is told apart by its branch. Where the main folder is a bare repository kept as `.bare` or `.git`, the name is the folder around it. Outside a repository the row is the session folder's name alone, as `env    notes`. |
 | 🌿 | **The branch** | The one checked out. With none checked out the row says `detached 61d0d63`, the revision's first seven characters. |
 | 📝 | **`1 new · 2 modified`** | What is uncommitted, by kind: `conflicted`, `new`, `modified` and `deleted`, each shown only when there is one. A new file counts whether or not it is staged. |
 | 📤 | **`2 unpushed`** | The commits on `HEAD` that no branch of the remote holds. A repository with no remote shows no such count. |
@@ -202,8 +202,18 @@ store.
   Claude Code made.
 - **The reads are experimental.** Claude Code marks them so in its types, and
   they were measured on 2.1.331, a merge in conflict on 2.1.337.
-- **Width is counted in terminal cells.** A CJK character counts as two. Under
-  a proportional font the count is an estimate.
+- **A branch whose name is not plain ASCII is not shown.** Claude Code 2.1.353
+  answers no branch and no revision for one (`修正/資料`, `fix/é`), so the row
+  is the folder and the counts alone. Seen on 2.1.337 as well.
+- **Width is counted in terminal cells.** A CJK character or a wide emoji
+  counts as two, by Unicode's East Asian Width. The emoji selector is counted
+  as a cell of its own: a sign that is wide only with one after it (`❤️`)
+  counts as two, and an emoji that is wide without it (`🛠️`) as three, a cell
+  more than it takes, so the row is cut a cell early. So is every other mark
+  that joins the sign before it: an accent written as its own code point
+  (`e` + U+0301 counts two), a skin tone (`👍🏽` counts four), a joiner. A name
+  written with those is counted wider than it is drawn. Under a proportional
+  font the count is an estimate.
 - **Watched by eye on macOS only.** The row has been watched in the desktop app
   and in a terminal, the card in the desktop app. A list past thirty files, and
   a card taller than the room above the row, have not been.

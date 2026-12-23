@@ -74,7 +74,8 @@ most near 57, on a repository of five files.
 - `detect().remote` is null with no remote, and so is `defaultBranch`.
 - A detached `HEAD` answers `branch: null` and keeps its `revision`.
 - In a linked worktree `root` is the worktree's folder and `mainRoot` the main
-  copy's. `$.session.repo().root` is the main copy's either way.
+  copy's. `$.session.repo().root` is the main copy's either way. For a worktree
+  of a bare repository `mainRoot` is the bare folder itself (`proj/.bare`).
 - `EnterWorktree` moves `$.session.root()` at once: a `tool.call` hook reads
   the worktree's folder there after `next(e)`, while `$.session.cwd()` still
   names the old folder until the next call.
@@ -97,7 +98,9 @@ says otherwise.
   session's own repository.
 - **Name the project, not the worktree.** The folder is the last part of
   `mainRoot`, so a session in a linked worktree keeps the project's name and
-  is told apart by its branch.
+  is told apart by its branch. A `mainRoot` that ends in `.bare` or `.git` is
+  a bare repository inside the project's folder, and that folder is the name:
+  without this every project laid out that way reads `.bare`.
 - **Show the folder alone outside a repository,** and ask for no status there.
 - **Show no count on a clean copy.** `0 modified` is noise on a row that is
   always there.
@@ -154,8 +157,8 @@ says otherwise.
   the tool did not hold read-only, and at each turn's end.
 - **Run no timer.** A status read runs Git over the whole copy; an idle
   session reads nothing. The cost: a commit or push made outside the session
-  shows only when the next turn starts. The test hears `$.clock.every`; a bare
-  `setInterval` has no test.
+  shows only when the next turn starts. The tests hear `$.clock.every` and
+  `$.clock.after`; a bare `setInterval` has no test.
 - **Write only the newest read.** Calls made side by side each start a read,
   and an earlier one can answer last with what the copy held before.
 - **Never fail what it watches.** Every hook returns the result of `next(e)`
@@ -172,6 +175,13 @@ says otherwise.
   cut. The window already names the project.
 - **Draw a branch on one line.** Another system's `vcs.detect` hook may answer
   one over several.
+- **Draw a name as it is.** The spaces inside a folder, a branch or a file's
+  name stay as they are; only a line break or a tab becomes a space. Any other
+  control character is drawn as `?`, and so are the two marks the engine keeps
+  for images (U+10EEEE, and U+2800 before a combining mark): it refuses a tree
+  whose text holds one, and the whole row would go. A backslash parts folders only where
+  the copy's path starts with no slash, which is Windows; in a macOS or Linux
+  name it is a letter like any other.
 - **Give the label seven cells, dim, in the mono face.** The same width as the
   `plan`, `agents` and `tasks` labels of activity-band, so the rows of both
   mods start in one column under the app's proportional face.

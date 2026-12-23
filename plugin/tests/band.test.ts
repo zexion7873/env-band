@@ -116,6 +116,24 @@ test('outside a repository the row is the folder alone, and no status is asked f
   expect(seen.status).toBe(0)
 })
 
+test('a control character in a name is drawn as a question mark, on the row and in the card', async ($, on) => {
+  const status: VcsStatusResult = { changes: [{ path: 'docs/be\x07ll.txt', state: 'untracked' }], unpublished: 0 }
+  engine(on, { copy: { ...COPY, branch: 'del\x7f\x9b' }, status })
+  await start($)
+  for (const surface of ['terminal', 'desktop'] as const) {
+    expect(await rows($, surface)).toEqual([['truncate-end', 'env    activity-band · del?? · 1 new']])
+  }
+  const facts = toFacts(ROOT, COPY, status)
+  expect(text(envCard(facts, null).groups[0]!.files[0]!)).toBe('docs/be?ll.txt')
+})
+
+test('a folder whose name holds an escape character still has its row', async ($, on) => {
+  engine(on, { root: '/work/r-esc\x1b[31mred', copy: null })
+  await start($)
+  expect(await rows($)).toEqual([['truncate-end', 'env    r-esc?[31mred']])
+  expect(text(envCard(toFacts('/work/r-esc\x1b[31mred', null, null), null).path)).toBe('/work/r-esc?[31mred')
+})
+
 test('the band draws nothing before its first reading', async ($, on) => {
   engine(on)
 
@@ -303,6 +321,56 @@ test('every session start, turn and tool call goes on as it came, and its answer
   expect(sent).toEqual({ tool: 'Bash', command: 'git push' })
 })
 
+test('the total counts every kind, a conflict too', () => {
+  const facts = { folder: 'activity-band', branch: 'main', changes: { conflicted: 1, new: 1, modified: 1 } }
+  expect(text(envRow(facts, 40))).toBe('env    activity-band · main · 3 changed')
+})
+
+test('thirty files are kept for each kind, not for all of them together', () => {
+  const changes = [
+    ...Array.from({ length: 31 }, (_, i) => ({ path: `new/${i + 1}.ts`, state: 'untracked' as const })),
+    { path: 'src/edited.ts', state: 'modified' as const },
+  ]
+  const { files } = toFacts(ROOT, COPY, { changes, unpublished: 0 })
+  expect(files?.new).toHaveLength(30)
+  expect(files?.modified).toEqual(['src/edited.ts'])
+})
+
+test("a read-only call, a refused call and a subagent's turn come back as the engine answered them", async ($, on) => {
+  on('session.root', () => ({ value: ROOT }))
+  on('vcs.detect', () => COPY)
+  on('vcs.status', () => CLEAN)
+  on('turn.start', () => ({ turnId: 'from-the-engine' }))
+  const answers: Record<string, Record<string, unknown>> = {
+    Read: { result: { content: 'from the engine' }, isReadOnly: true },
+    Bash: { deny: 'not in this folder' },
+  }
+  on('tool.call', (_, e) => answers[(e as unknown as { tool: string }).tool] as never)
+
+  // The engine keeps `isReadOnly` to the hooks: the caller gets the answer alone.
+  expect(await call($, 'Read', { file_path: 'a.ts' })).toEqual({ result: { content: 'from the engine' } })
+  expect(await call($, 'Bash', { command: 'git push' })).toEqual({ deny: 'not in this folder' })
+  expect(await $.turn.start({ text: 'look around', turnId: 't2', agentId: 'sub' })).toEqual({ turnId: 'from-the-engine' })
+})
+
+test('the mod sets no one-off timer and lists no folder', async ($, on) => {
+  engine(on, { status: edits(7) })
+  const asked: string[] = []
+  const note = (event: string) => () => {
+    asked.push(event)
+    return { value: undefined } as never
+  }
+  on('clock.after', note('clock.after'))
+  on('fs.list', note('fs.list'))
+
+  await start($)
+  await call($, 'Bash', { command: 'git commit -qm second' })
+  await $.turn.start({ text: 'fix the bug', turnId: 't1' })
+  await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
+
+  expect(asked).toEqual([])
+})
+
 test('the mod writes no file and no store, reads no file or variable, runs no process, and calls no model, host or timer', async ($, on) => {
   engine(on, { status: edits(7) })
   const asked: string[] = []
@@ -385,6 +453,15 @@ test('a linked worktree is named after the main copy, on its own branch', () => 
   expect(toFacts(copy.root, { ...copy, mainRoot: null }, CLEAN).folder).toBe('try-1')
 })
 
+test('a worktree of a bare repository kept in a dot-folder is named after the project around it', () => {
+  // `git clone --bare … proj/.bare` then `git worktree add ../wt`: Git's common folder is proj/.bare.
+  const bare = { ...COPY, root: '/work/proj/wt', mainRoot: '/work/proj/.bare' }
+  expect(toFacts(bare.root, bare, CLEAN).folder).toBe('proj')
+  expect(toFacts(bare.root, { ...bare, mainRoot: '/work/proj/.git' }, CLEAN).folder).toBe('proj')
+  // Any other dot-folder is a project's own name.
+  expect(toFacts('/home/me/.dotfiles', { ...COPY, root: '/home/me/.dotfiles', mainRoot: '/home/me/.dotfiles' }, CLEAN).folder).toBe('.dotfiles')
+})
+
 test('a session started in a folder inside the repository keeps the project\'s name, and the card gives the copy\'s folder', () => {
   for (const copy of [COPY, { ...COPY, mainRoot: null }]) {
     const facts = toFacts(`${ROOT}/src`, copy, CLEAN)
@@ -457,6 +534,32 @@ test('the folder is the last part of the path, whatever separates the parts', ()
   expect(toFacts('C:\\work\\notes', null, null).folder).toBe('notes')
   expect(toFacts('/', null, null).folder).toBe('/')
   expect(toFacts('/work/old\nnotes', null, null).folder).toBe('old notes')
+})
+
+test('the spaces inside a name are drawn as they are', () => {
+  expect(toFacts('/work/plain  spaced', null, null).folder).toBe('plain  spaced')
+  expect(toFacts(ROOT, { ...COPY, branch: 'two  spaces' }, CLEAN).branch).toBe('two  spaces')
+  const facts = toFacts(ROOT, COPY, { changes: [{ path: 'docs/a  b.txt', state: 'untracked' }], unpublished: 0 })
+  expect(envCard(facts, null).groups[0]?.files).toEqual([[['docs/', { dimColor: true }], ['a  b.txt', undefined]]])
+})
+
+test('a backslash is part of a name where paths start with a slash, and parts folders where they do not', () => {
+  const posix = toFacts('/work/r-back\\slash', null, null)
+  expect(posix.folder).toBe('r-back\\slash')
+  expect(envCard(posix, null).path).toEqual([
+    ['/work/', { dimColor: true }],
+    ['r-back\\slash', { weight: 'semibold' }],
+  ])
+  const files = (path: string, file: string) => envCard({ folder: 'x', path, changes: { new: 1 }, files: { new: [file] } }, null).groups[0]?.files
+  expect(files('/work/notes', 'docs/a\\b.txt')).toEqual([[['docs/', { dimColor: true }], ['a\\b.txt', undefined]]])
+  expect(files('C:\\work\\notes', 'docs\\a.txt')).toEqual([[['docs\\', { dimColor: true }], ['a.txt', undefined]]])
+})
+
+test('the wide signs of the first plane and the letters beyond it take two cells', () => {
+  for (const wide of ['𠮷', '✅', '⭐', '⚡', '⌚', '\ufe10', '\ua960', '\u{17000}', '\u{1b000}', '🈶', '🀄']) expect([wide, cells(wide)]).toEqual([wide, 2])
+  for (const narrow of ['☀', '✓', '→', '❤']) expect([narrow, cells(narrow)]).toEqual([narrow, 1])
+  // Seven cells of label leave thirteen: six letters of two cells and the ellipsis.
+  expect(text(envRow({ folder: '𠮷'.repeat(20) }, 20))).toBe('env    𠮷𠮷𠮷𠮷𠮷𠮷…')
 })
 
 test('a branch another system answers over several lines is drawn on one', () => {
@@ -723,4 +826,21 @@ test('a press on the rest of a list shows it in the card, and a second press put
   // A press reads nothing again.
   expect(seen.status).toBe(1)
   await ui.unmount()
+})
+
+test('an emoji selector is counted as a cell of its own, after a narrow sign as after a wide one', () => {
+  for (const picked of ['❤\ufe0f', '⚙\ufe0f', '⚠\ufe0f']) expect([picked, cells(picked)]).toEqual([picked, 2])
+  expect(cells('🛠\ufe0f')).toBe(3)
+  expect([cells('e\u0301'), cells('👍🏽')]).toEqual([2, 4])
+})
+
+test('a folder named with a character the engine keeps for images still has its row', async ($, on) => {
+  engine(on, { root: '/work/r-\u{10eeee}a\u2800\u0305b', copy: null })
+  await start($)
+  expect(await rows($)).toEqual([['truncate-end', 'env    r-?a?\u0305b']])
+})
+
+test('a revision another source answers with an image mark in it is drawn with the mark replaced', () => {
+  expect(toFacts(ROOT, { ...COPY, branch: null, revision: 'a\u{10eeee}bcdef0123' }, CLEAN).branch).toBe('detached a?bcdef')
+  expect(toFacts(ROOT, { ...COPY, branch: null, revision: 'ab\x1bcdef0123' }, CLEAN).branch).toBe('detached ab?cdef')
 })

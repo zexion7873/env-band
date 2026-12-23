@@ -30,7 +30,10 @@ const KIND: Record<VcsChange['state'], ChangeKind> = {
 const KINDS: readonly ChangeKind[] = ['conflicted', 'new', 'modified', 'deleted']
 
 const WIDE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹯＀-｠￠-￦\u{1f300}-\u{1faff}]/u
-const width = (ch: string) => (WIDE.test(ch) ? 2 : 1)
+// The rest of what Unicode's East Asian Width calls wide: the wide signs among the narrow ones, and the planes past the first.
+const WIDE_SIGNS =
+  /[\u231a\u231b\u2329\u232a\u23e9-\u23ec\u23f0\u23f3\u25fd\u25fe\u2614\u2615\u2648-\u2653\u267f\u2693\u26a1\u26aa\u26ab\u26bd\u26be\u26c4\u26c5\u26ce\u26d4\u26ea\u26f2\u26f3\u26f5\u26fa\u26fd\u2705\u270a\u270b\u2728\u274c\u274e\u2753-\u2755\u2757\u2795-\u2797\u27b0\u27bf\u2b1b\u2b1c\u2b50\u2b55\ua960-\ua97c\ufe10-\ufe19\u{16fe0}-\u{18d08}\u{1b000}-\u{1b2fb}\u{1f004}\u{1f0cf}\u{1f18e}\u{1f191}-\u{1f19a}\u{1f200}-\u{1f265}\u{20000}-\u{3fffd}]/u
+const width = (ch: string) => (WIDE.test(ch) || WIDE_SIGNS.test(ch) ? 2 : 1)
 export const cells = (s: string) => [...s].reduce((n, ch) => n + width(ch), 0)
 
 // Cuts to `max` cells with the ellipsis counted: a CJK character takes two, so cutting by length overflows the row.
@@ -67,17 +70,30 @@ const fit = (row: Span[], cols: number): Span[] => {
   return out
 }
 
-// Another system's `vcs.detect` hook may answer a branch over several lines; the row is one.
-const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
+// A line break or tab becomes one space (another system's `vcs.detect` may answer a branch over several lines); other spaces are the name's.
+// Any other control character, and the two marks the engine keeps for images, are drawn as `?`: it refuses a tree that holds one, and the whole row goes.
+const oneLine = (s: string) =>
+  s
+    .replace(/\s*[\n\r\t\v\f\u2028\u2029]\s*/g, ' ')
+    .replace(/\p{Cc}|\u{10eeee}|\u2800(?=\p{M})/gu, '?')
+    .trim()
 
-const base = (path: string) => oneLine(path.split(/[\\/]+/).filter(part => part !== '').pop() ?? path)
+// A backslash parts folders on Windows, whose paths start with no slash; anywhere else it is part of a name.
+const isPosix = (path: string) => path.startsWith('/')
+const parts = (path: string) => path.split(isPosix(path) ? /\/+/ : /[\\/]+/).filter(part => part !== '')
+const base = (path: string) => oneLine(parts(path).pop() ?? path)
+// A bare repository kept as `.bare` or `.git` inside the project's folder names nothing: the folder around it does.
+const project = (path: string) => {
+  const [holder, last] = parts(path).slice(-2)
+  return last === '.bare' || last === '.git' ? oneLine(holder!) : base(path)
+}
 
 export const toFacts = (root: string, copy: VcsWorkingCopy | null, status: VcsStatusResult | null): EnvFacts => {
   if (copy === null || status === null) return { folder: base(root), path: root }
   // A linked worktree's own folder is named after the worktree; the main copy's is the project.
-  const facts: EnvFacts = { folder: base(copy.mainRoot ?? copy.root), path: copy.root }
+  const facts: EnvFacts = { folder: project(copy.mainRoot ?? copy.root), path: copy.root }
   if (copy.branch !== null) facts.branch = oneLine(copy.branch)
-  else if (copy.revision !== null) facts.branch = `detached ${copy.revision.slice(0, 7)}`
+  else if (copy.revision !== null) facts.branch = `detached ${oneLine(copy.revision).slice(0, 7)}`
   if (status.unknown !== undefined) return { ...facts, isStatusUnknown: true }
   facts.changes = {}
   facts.files = {}
@@ -132,10 +148,10 @@ const SWATCH: Record<ChangeKind, TextProps['color']> = {
 }
 
 // The name at full strength, the folders before it dim: a list is read by its names.
-const pathSpans = (path: string, max: number, style?: TextProps): Span[] => {
+const pathSpans = (path: string, max: number, posix: boolean, style?: TextProps): Span[] => {
   const cut = clipStart(oneLine(path), max)
   // An untracked folder's path ends in a separator.
-  const name = cut.search(/[^\\/]+[\\/]*$/)
+  const name = cut.search(posix ? /[^/]+\/*$/ : /[^\\/]+[\\/]*$/)
   return name > 0 ? [[cut.slice(0, name), DIM], [cut.slice(name), style]] : [[cut, style]]
 }
 
@@ -146,7 +162,7 @@ export const envCard = (
   { path, changes = {}, files = {} }: EnvFacts,
   expanded: ChangeKind | null,
 ): { path: Span[]; groups: CardGroup[] } => ({
-  path: pathSpans(path, CARD_COLS, { weight: 'semibold' }),
+  path: pathSpans(path, CARD_COLS, isPosix(path), { weight: 'semibold' }),
   groups: KINDS.flatMap((kind): CardGroup[] => {
     const count = changes[kind] ?? 0
     if (count === 0) return []
@@ -158,7 +174,7 @@ export const envCard = (
     const group: CardGroup = {
       kind,
       head: [['■ ', { color: SWATCH[kind] }], ...tally(count, kind)],
-      files: shown.map(file => pathSpans(file, CARD_COLS - CARD_INDENT)),
+      files: shown.map(file => pathSpans(file, CARD_COLS - CARD_INDENT, isPosix(path))),
     }
     if (isExpanded && left > 0) group.files.push([[`and ${left} more`, DIM]])
     if (isLong) group.rest = { label: isExpanded ? 'show less' : `+${left} more`, expands: isExpanded ? null : kind }
